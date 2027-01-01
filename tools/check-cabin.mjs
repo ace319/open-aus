@@ -1,0 +1,54 @@
+// Exercise the cabin and the animated gear against the local build only.
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+const origin=new URL(process.argv[2]||'http://127.0.0.1:8796').origin;
+if(!['localhost','127.0.0.1'].includes(new URL(origin).hostname))throw Error('Expected a local server');
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,pipe:true,defaultViewport:{width:1320,height:810}});
+try {
+  const p=await browser.newPage(),errors=[];
+  p.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)});
+  p.on('console',m=>{if(m.type()==='error' && /Shader|WebGL|TypeError/.test(m.text())){console.error(m.text().slice(0,320));errors.push(m.text())}});
+  await p.setRequestInterception(true);
+  p.on('request',r=>{
+    const url=new URL(r.url());
+    if(url.pathname.startsWith('/api/'))return r.respond({status:503,body:'{}'});
+    if(url.origin!==origin && !['blob:','data:'].includes(url.protocol))return r.respond({status:200,body:''});
+    return r.continue();
+  });
+  const shot=async name=>{if(process.env.SHOT)await p.screenshot({path:process.env.SHOT+'-'+name+'.jpg',quality:90})};
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  await p.goto(origin+'/airport/?flights=explore&welcome=0&quality=lite&pick=gate-9',{waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>window.__ready?.ui,{timeout:60000});
+  const button='[data-act="seats"]';
+  await p.waitForSelector(button,{visible:true,timeout:10000});
+  await p.click(button);
+  await p.waitForSelector('.ui-seats input',{visible:true});
+  await p.type('.ui-seats input','22A');
+  assert.match(await p.$eval('[data-seat]',el=>el.textContent),/Seat 22A/);
+  await p.waitForFunction(()=>document.querySelector('.ui-seat-tag')?.style.display==='block');
+  await wait(2600);
+  await shot('cabin');
+  await p.click(button);
+  await p.waitForSelector('.ui-seats',{hidden:true});
+  await wait(1100);
+  assert.match(await p.$eval(button,el=>el.textContent),/22A/);
+  await p.setViewport({width:390,height:725,isMobile:true,hasTouch:true});
+  await p.goto(origin+'/airport/?flights=explore&welcome=0&quality=lite&pick=gate-9&seat=22A',{waitUntil:'domcontentloaded'});
+  await p.waitForSelector('.ui-card.seating [data-seat]',{visible:true,timeout:45000});
+  assert.match(await p.$eval('[data-seat]',el=>el.textContent),/Seat 22A/);
+  await wait(1600);await shot('phone');
+  await p.setViewport({width:1320,height:810,isMobile:false,hasTouch:false});
+  await p.goto(origin+'/plane/?type=b738&view=gear&quality=lite',{waitUntil:'domcontentloaded'});
+  await p.waitForSelector('[data-view="gear"].on',{timeout:25000});
+  await wait(700);await shot('wheels');
+  await p.waitForSelector('#gear-state[data-state="retract"]');
+  await wait(2900);await shot('fold');
+  await p.waitForSelector('#gear-state[data-state="up"]',{timeout:45000});
+  await shot('stowed');
+  await p.waitForSelector('#gear-state[data-state="extend"]',{timeout:30000});
+  await p.waitForSelector('#gear-state[data-state="down"]',{timeout:45000});
+  await p.select('#type','c208');
+  await p.waitForSelector('#gear-state[data-state="fixed"]');
+  assert.deepEqual(errors,[]);
+  console.log('Cabin selection, closing, seat memory and aircraft gallery passed');
+}finally{await browser.close()}

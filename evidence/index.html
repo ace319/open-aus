@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://openausairport.com/evidence/">
+<title>Share Austin Airport Photos · Open AUS</title>
+<meta name="description" content="Help improve the Open AUS 3D airport map by sharing photos of gates, signs, shops and other details at Austin-Bergstrom International Airport."><link rel="stylesheet" href="style.css"></head>
+<body class="contribute"><header><a href="../" class="brand">✈ &nbsp; Open AUS</a><a href="../airport/" target="_blank" rel="noopener">Explore the airport ↗</a></header>
+<main>
+<script>if (window.parent!==window && new URLSearchParams(location.search).has('panel')) document.body.classList.add('embedded');</script>
+<section class="paper">
+<h1 id="title">Help build Open AUS</h1>
+<p id="invite">Share photos of the real airport.</p>
+<p id="availability" role="status">Checking availability…</p>
+<form id="submission" hidden>
+<div id="photoBox">
+<label class="picker"><input type="file" id="file" multiple accept="image/jpeg,image/png,image/webp" required>
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="M3 18l5-5 3 3 5-6 6 7"/></svg>
+<span id="pick">Choose photos</span></label>
+<div id="preview"></div>
+<small id="size" role="status">Upload up to 15 photographs.</small>
+</div>
+<button type="button" id="context" hidden></button>
+<label class="sr" for="comment">Comment</label>
+<textarea id="comment" name="claim" rows="2" maxlength="600" placeholder="Anything we should notice? (optional)"></textarea>
+<div id="linkBox" hidden><label for="source">Public source (optional)</label><input type="url" id="source" name="source" maxlength="500" placeholder="https://"></div>
+<div id="challenge"></div>
+<p id="terms"></p>
+<button id="send" disabled>Submit photos</button>
+<p role="alert" id="error"></p>
+<div class="extras"><button type="button" id="mode">Report a correction</button></div>
+</form>
+<div id="progress" hidden role="status">Sending… Keep this tab open. You can return to exploring in another tab.</div>
+<div id="receipt" hidden role="status"><p>Thank you for helping build Open AUS.</p></div>
+</section>
+<details id="ideas"><summary>Photo requests and gate map</summary>
+<div id="requests"></div>
+<details><summary>Choose a gate on the map</summary>
+<p>Scroll sideways to find a gate. North is up.</p>
+<div class="map"><svg id="gates" role="group" aria-label="Terminal gate locations"></svg></div>
+<small>Gate positions © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small></details>
+</details>
+<details><summary>How we use submissions</summary>
+<p>We use submitted photographs and comments as reference material to improve the accuracy and detail of the Open AUS model.</p></details>
+</main><script type="module" src="submit.js"></script></body></html>

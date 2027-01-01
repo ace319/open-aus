@@ -1,0 +1,58 @@
+{
+  "name": "open-aus-observer",
+  "main": "index.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MONITOR",
+        "class_name": "Observer"
+      },
+      {
+        "name": "FAA",
+        "class_name": "Swim"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Observer"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Swim"
+      ]
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "Swim",
+      "image": "docker.io/library/eclipse-temurin@sha256:e23541eb10f74f5f3257d73987eb76e38f1cc0227fb375b63b46a3b0fa1232ee",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/*.java"
+      ],
+      "fallthrough": true
+    }
+  ]
+}

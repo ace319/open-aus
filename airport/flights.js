@@ -1,0 +1,296 @@
+/* The Flights panel of the public airport: one place for the flight list, the flight or gate a visitor picked and a
+   small map of the gates. A card is always headed by the flight that was picked, with or without its aircraft in view.
+   ui.js owns the camera, the search box and the aircraft. This file owns the words. */
+(() => {
+  const AUS = window.AUS;
+  const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
+  const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const BOARDING = 30 * 60000;   // no board publishes boarding times, so a card shows an estimate: half an hour before departure
+  const LIST = 3 * 3600000;   // the list reaches three hours ahead, and the search as far as the board does
+  const OFF = /^(Canceled|Cancelled|Diverted)$/i;
+  AUS.walkGate = f => f && !OFF.test(f.status) && /^(?:[1-9]|[12]\d|3[0-7])$/.test(f.gate) ? f.gate : null;
+
+  /* Which flights answer a search: "Southwest 208", "WN208", "SWA 208", "208", "Denver", "Delta to Atlanta", "gate 14". */
+  AUS.findFlights = (flights, query) => {
+    const text = plain(query).trim(), gate = /^gate\s*0*(\d+)$/.exec(text)?.[1];
+    if (!text) return [];
+    if (gate) return flights.filter(f => f.gate === gate);
+    const { way, words } = AUS.searchWords(text), id = /^([a-z]{2,3}|[a-z]\d|\d[a-z])\s*0*(\d{1,4}[a-z]?)$/.exec(text);
+    const exact = id ? flights.filter(f => [f.number, f.ident].some(n => n.toLowerCase() === id[1] + id[2])) : [];
+    if (exact.length || !words.length) return exact;
+    const found = flights.filter(f => {
+      if (way && f.arrival !== (way === 'from') && !words.includes('austin')) return false;
+      const digits = f.name.match(/\d+\w?$/)?.[0] || '', hay = plain(`${f.name} ${f.airline} ${f.number} ${f.ident} ${f.city} ${f.code} ${f.arrival ? 'arrival' : 'departure'}`).split(/[^a-z0-9]+/);
+      return words.every(w => /^\d+[a-z]?$/.test(w) ? digits.startsWith(w) : hay.some(h => h.startsWith(w)));
+    });
+    const whole = f => words.some(w => /^\d/.test(w) && f.name.endsWith(' ' + w)) ? 0 : 1;
+    return found.sort((a, b) => whole(a) - whole(b) || a.at - b.at);
+  };
+
+  /* The browser's Back button closes what is open on top before it leaves the airport. Each layer a visitor opens adds one
+     step to the history. A layer closed on the page leaves its step behind, and Back then passes over it. */
+  AUS.layers = open => {
+    let depth = history.state?.ausLayer || 0, quiet = false;
+    addEventListener('popstate', e => {
+      const to = e.state?.ausLayer || 0, before = depth;
+      depth = to;
+      if (to >= before) return;
+      let list = open(), closed = false;
+      while (list.length > to) {
+        const count = list.length;
+        list.pop()(); closed = true; list = open();
+        if (list.length >= count) break;   // one that will not close must not hold the button
+      }
+      if (!closed) history.back();
+    });
+    return {
+      opened() { if (!quiet) while (depth < open().length) history.pushState({ ...history.state, ausLayer: ++depth }, ''); },
+      // Someone sent straight to a flight or a view has no step to undo: Back returns them to where they came from.
+      async direct(go) { quiet = true; try { return await go(); } finally { quiet = false; } },
+    };
+  };
+
+  /* All the gates on one line, west to east like the building, with the two sides of the concourse above and below. */
+  function gateStrip(esc, pick, more) {
+    const el = document.createElement('div'), rows = AUS.terminalRows;
+    el.className = 'gate-strip';
+    el.innerHTML = `<button class="line" aria-label="Choose a gate"><i class="hall"></i><u>37</u><u>1</u>${rows.flatMap((pair, i) => pair.map((ref, side) =>
+      `<span data-ref="${ref}" class="${side ? 'up' : 'down'}" style="left:${((i + 0.5) / rows.length * 100).toFixed(2)}%"></span>`)).join('')}<b hidden></b></button>
+      <button class="whole" aria-label="Open the large gate map" title="Open the large gate map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/></svg></button>`;
+    const line = el.querySelector('.line'), label = el.querySelector('b'), dots = new Map([...line.querySelectorAll('[data-ref]')].map(d => [d.dataset.ref, d]));
+    let picked = null;
+    const near = e => {
+      const r = line.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 100, up = e.clientY < r.top + r.height / 2;
+      return [...dots.values()].map(d => [Math.abs(parseFloat(d.style.left) - x) + (d.classList.contains('up') === up ? 0 : 2.2), d.dataset.ref]).sort((a, b) => a[0] - b[0])[0][1];
+    };
+    function show(ref) {
+      label.hidden = !ref;
+      if (!ref) return;
+      label.textContent = ref;
+      label.style.left = Math.max(4, Math.min(96, parseFloat(dots.get(ref).style.left))) + '%';
+    }
+    const fine = e => e.pointerType === 'mouse';
+    line.onpointermove = e => { if (fine(e)) { const ref = near(e); show(ref); line.title = 'Gate ' + ref; } };
+    line.onpointerleave = () => show(picked);
+    // The dots are too close together for a fingertip, so a tap opens the large map. So does the keyboard.
+    line.onclick = e => fine(e) && e.detail ? pick(near(e)) : more();
+    el.querySelector('.whole').onclick = more;
+    return { el, update(here, ref) {
+      for (const [n, d] of dots) { d.classList.toggle('here', here(n)); d.classList.toggle('on', n === ref); }
+      picked = ref && dots.has(ref) ? ref : null;
+      line.setAttribute('aria-label', picked ? `Gate ${picked}. Choose another gate` : 'Choose a gate');
+      if (!line.matches(':hover')) show(picked);
+    } };
+  }
+
+  /* host: what ui.js lends. See the call in ui.js. */
+  AUS.flightsPanel = host => {
+    const { root, esc, svg, items, planeName } = host, same = AUS.live.flightKey;
+    const $ = s => root.querySelector(s), list = $('.ui-feed .now'), shell = $('.ui-shell'), earlierBtn = $('[data-earlier]'), foot = $('.ui-feed .foot');
+    let flights = [], asOf = null, taken = 0, state = 'loading', way = 'arrival', picked = null, left = null, planeless = false, meeting = false, earlier = false, lastRow = null, movers = [], seen = null;
+    const now = () => asOf === null ? Date.now() : asOf + performance.now() - taken;
+    const strip = gateStrip(esc, ref => host.pickGate(ref), host.wholeMap);
+    shell.append(strip.el);
+
+    AUS.live.watchFlights(data => { flights = data.flights; asOf = data.asOf; taken = performance.now(); state = 'ready'; host.render(); },
+      () => { if (!flights.length) state = 'failed'; host.render(); });
+
+    /* Which aircraft is this flight? Several flights can share one through the day, so the number has to agree too. */
+    const flown = it => it.flight?.row ? [it.flight.ident, it.flight.row.market, planeName(it.flight), it.gate && it.flight.row.outbound].filter(Boolean).map(same) : [];
+    const names = f => [same(f.ident), same(f.number)];
+    const agrees = (it, f) => flown(it).some(n => names(f).includes(n)) && (!f.trackId || !it.flight.row.trackId || f.trackId === it.flight.row.trackId);
+    function planeFor(f) {
+      if (OFF.test(f.status) || f.plane) return f.plane && items.includes(f.plane) ? f.plane : null;
+      return items.find(it => agrees(it, f) && (!f.gate || !it.gate || f.gate === it.gate) && (it.gate || !it.flight.direction || (it.flight.direction === 'arrival') === f.arrival)) || null;
+    }
+    /* The flight an aircraft is flying now, or leaves on next if it is parked. Some are on no board: cargo, private, passing by. */
+    function flightOf(it) {
+      const own = flights.filter(f => planeFor(f) === it), next = own.find(f => !f.arrival && it.gate);
+      if (next) return next;
+      const row=it.flight.row;
+      if(it.gate && row?.inferredGate && !row.simulatedBoard && row.outbound && row.outboundTo){
+        return {...AUS.live.flightName(row.outbound),key:'turn-'+it.id+'-'+row.outbound,plane:it,
+          arrival:false,code:row.outboundTo,city:AUS.routeData?.cities[row.outboundTo]||row.outboundTo,
+          gate:it.gate,at:null,status:''};
+      }
+      if (own.length) return own.sort((a, b) => Math.abs(a.at - now()) - Math.abs(b.at - now()))[0];   // one number can come in and go out again
+      const f = it.flight, board = f.row?.boardAdvisory, r = board?.from && board.to ? board : f.route, out = f.direction === 'departure', code = r && !r.uncertain && !r.overflight ? (r.to === 'AUS' ? r.from : r.from === 'AUS' ? r.to : '') : '';
+      return { ...AUS.live.flightName(planeName(f)), key: 'plane-' + it.id, plane: it, ident: f.ident, arrival: code ? r.to === 'AUS' : out ? false : f.direction === 'arrival' ? true : null, code, city: AUS.routeData?.cities[code] || code, over: r?.overflight ? r.cities : '', gate: it.gate || board?.gate || '', at: null, status: '' };
+    }
+    /* One word or two for what a flight is doing. The aircraft knows better than the board. */
+    function doing(f, it) {
+      if (!it) return { text: { Estimated: 'Expected' }[f.status] || f.status || 'Expected' };
+      const { phase = '', height, speed } = it.motion.pose;
+      if (it.gate) return { text: f.arrival ? 'Arrived' : 'At the gate' };
+      if (/^(Pushback|Retracting|Starting|Tug)/.test(phase)) return { text: 'Pushing back', moving: true };
+      if (/^(Takeoff|Rotating|Lining|Cleared)/.test(phase)) return { text: 'Taking off', moving: true };
+      if (/^Landing/.test(phase)) return { text: 'Landing', moving: true };
+      if (height > 0) return /^Final/.test(phase) ? { text: 'Landing soon', moving: true } : { text: f.arrival === false ? 'Departed' : 'In the air', moving: f.arrival !== false };
+      return { text: speed > 0.25 || host.taxiLabel(it) ? 'Taxiing' : 'On the ground', moving: true };
+    }
+    const time = f => f.at ? clock.format(f.at) : '';
+    function rowHTML(f) {
+      const it = planeFor(f), d = doing(f, it);
+      return `<span><b>${esc(f.name)}</b><i>${esc(f.city || (f.arrival == null ? 'Route unknown' : f.arrival ? 'Origin not listed' : 'Destination not listed'))}</i></span><span><time>${esc(time(f))}</time><i>${f.gate ? `Gate ${esc(f.gate)} · ` : ''}<em class="${d.moving ? 'moving' : ''}">${esc(d.text)}</em></i></span>`;
+    }
+    function row(f) {
+      const el = document.createElement('button');
+      el.className = 'row flight'; el.dataset.key = f.key; el.dataset.ident = f.ident;
+      return fillRow(el, f);
+    }
+    function fillRow(el, f) {
+      const html = rowHTML(f);
+      if (el.html !== html) { el.innerHTML = el.html = html; const it = planeFor(f); if (it) el.dataset.plane = it.id; else delete el.dataset.plane; }
+      return el;
+    }
+    const over = f => /^(Arrived|Departed)$/.test(doing(f, planeFor(f)).text) && f.at < now() || OFF.test(f.status) && f.at < now();
+
+    /* The list starts at the next flight. The last quarter of an hour is one press away. */
+    let held = false;
+    list.addEventListener('pointerleave', () => { if (held) { held = false; render(); } });
+    function render() {
+      movers = way !== 'moving' ? [] : items.filter(it => it.flight && !it.gate && it.motion?.pose && (it.motion.pose.height > 0 || doing(flightOf(it), it).moving && doing(flightOf(it), it).text !== 'On the ground')).map(flightOf).sort((a, b) => a.at - b.at);
+      const mine = movers.length ? movers : flights.filter(f => way !== 'moving' && f.arrival === (way === 'arrival') && f.at < now() + LIST), past = way === 'moving' ? [] : mine.filter(over), next = way === 'moving' ? mine : mine.filter(f => !over(f));
+      const show = earlier ? [...past, ...next].sort((a, b) => a.at - b.at) : next;
+      earlierBtn.hidden = !past.length;
+      foot.hidden = !show.length;
+      earlierBtn.textContent = earlier ? 'Hide earlier flights' : `Show ${past.length} earlier flight${past.length === 1 ? '' : 's'}`;
+      const rows = [...list.querySelectorAll('[data-key]')], keys = show.map(f => f.key).join();
+      if (rows.length && rows.map(r => r.dataset.key).join() !== keys && list.matches(':hover') && !changed) {
+        // Never move a row out from under the pointer: update the words, and put the order right once it has left.
+        held = true;
+        for (const el of rows) { const f = [...movers, ...flights].find(f => f.key === el.dataset.key); if (f) fillRow(el, f); }
+      } else {
+        const old = new Map(rows.map(r => [r.dataset.key, r])), focus = list.contains(document.activeElement) && document.activeElement.dataset.key;
+        const next = show.map(f => old.has(f.key) ? fillRow(old.get(f.key), f) : row(f));
+        if (rows.length !== next.length || next.some((el, i) => el !== rows[i])) {
+          if (next.length) list.replaceChildren(...next);
+          else list.innerHTML = `<p class="none">${state === 'loading' ? 'Loading flights…' : state === 'failed' ? 'The flight board is unavailable. Pick an aircraft in the airport instead.' : none()}</p>`;
+          if (focus) (old.get(focus)?.isConnected ? old.get(focus) : next[0])?.focus({ preventScroll: true });
+        } else if (!next.length && state !== 'loading') list.innerHTML = `<p class="none">${state === 'failed' ? 'The flight board is unavailable. Pick an aircraft in the airport instead.' : none()}</p>`;
+      }
+      changed = false;
+      gates(host.inside() || (host.cardOpen() ? card.gate || picked?.gate || null : null));
+      refresh();
+    }
+    const none = () => way === 'moving' ? 'Nothing is moving right now.' : `No ${way}s in the next three hours.`;
+    const gates = ref => strip.update(ref => !!host.atGate(ref), ref);
+    let changed = false;
+    const filters = $('.flight-filters');
+    filters.onclick = e => {
+      const b = e.target.closest('[data-filter]');
+      if (!b) return;
+      way = b.dataset.filter; earlier = false; changed = true;
+      $('.scroll').scrollTop = 0; render();
+    };
+    earlierBtn.onclick = () => { earlier = !earlier; changed = true; render(); $('.scroll').scrollTop = 0; };
+    shell.addEventListener('click', e => {
+      const el = e.target.closest('[data-key]'), f = el && [...flights, ...movers, ...card.extra].find(f => f.key === el.dataset.key);
+      if (!f) return;
+      if (list.contains(el)) lastRow = f.key;
+      open(f);
+    });
+    const current = f => flights.find(row => row.key === f.key) || f;
+    function open(f) {
+      f = current(f);
+      const it = planeFor(f);
+      if (it) host.select(it, f); else host.openFlight(f);
+    }
+
+    /* ---------- the card ---------- */
+    const card = { gate: null, extra: [] };
+    const walk = ref => host.canWalk ? `<button class="primary" data-act="walk"${ref ? '' : ' hidden'}>${svg('pin')}<span>Walk to Gate ${esc(ref || '')}</span></button>` : '';
+    const fact = (k, name, value) => `<div><dt>${name}</dt><dd data-fact="${k}">${esc(value)}</dd></div>`;
+    const leg = f => f.over || (f.arrival == null ? 'Route unknown' : f.city ? (f.arrival ? `${f.city} to Austin` : `Austin to ${f.city}`) : f.arrival ? 'To Austin, origin not listed' : 'From Austin, destination not listed');
+    const boards = f => '~' + time({ ...f, at: f.at - BOARDING }), boardWord = f => f.at < now() ? 'Boarded' : f.at - BOARDING < now() ? 'Boarding' : 'Boards';
+    const whenWord = f => f.arrival ? (f.at < now() ? 'Arrived' : 'Arrives') : (f.at < now() ? 'Departed' : 'Departs');
+    const head = (color, words) => `<div class="grab"></div><div class="body"><div class="top"><button class="x" aria-label="Close">${svg('close')}</button>${color ? `<span class="dot" style="background:${color}"></span>` : ''}<em>${esc(words)}</em></div>`;
+    /* it: the aircraft, when there is one to show. seats: the seating panel ui.js builds for it. */
+    function flightCard(it, f, { seats = '', cockpit = false, stats = '' } = {}) {
+      card.gate = null; card.extra = [];
+      const meet = f.arrival && !f.over && !f.plane && (meeting && planeFor(f) ? `<button class="primary" data-act="plane">${svg('taxi')}<span>Show the plane</span></button>` : meeting ? '' : `<button class="primary" data-act="meet">${svg('pin')}<span>Meeting point</span></button>`);
+      return head(f.color, f.airline) + `<h2 tabindex="-1">${esc(f.name)}</h2><p class="leg">${esc(leg(f))}</p>
+        <div class="where">${svg('pin')}<span>${esc(whereText(it, f))}</span></div>
+        <dl class="facts">${fact('gate', 'Gate', f.gate || 'Not listed')}${!f.arrival && f.at ? `<div class="boards" title="An estimate: about 30 minutes before departure. Check your boarding pass."><dt>${boardWord(f)}</dt><dd data-fact="boards">${boards(f)}</dd></div>` : ''}${f.at ? fact('at', whenWord(f), time(f)) : ''}</dl>
+        ${it ? '<p class="readings" data-telemetry hidden></p>' : ''}
+        <div class="next">${meet || ''}${walk(AUS.walkGate(f))}</div>${seats}
+        ${stats ? `<details class="aircraft-details"><summary data-more>More details</summary>${stats}</details>` : ''}
+        ${it ? `<div class="acts">${stats && seats ? `<button data-act="seats" aria-pressed="false">${svg('seat')}<span>Show seating</span></button>` : ''}${cockpit ? `<button data-act="cockpit">${svg('eye')}<span>Cockpit view</span></button>` : ''}</div>` : ''}</div>`;
+    }
+    function whereText(it, f) {
+      if (OFF.test(f.status)) return f.status;
+      if (meeting) return 'Lower level, outside baggage claim';
+      if (it) {
+        // Without a position report the plane is placed from the board, and the card says so.
+        const r = it.flight.row || {}, guess = r.boardPath || r.inferredGate && !r.lastSeen && !r.simulatedBoard;
+        return (it.gate ? `${f.arrival ? 'Parked at' : 'Waiting at'} Gate ${it.gate}` : it.where) + (guess && !/estimated/i.test(it.where) ? ' · Estimated' : '');
+      }
+      const d = doing(f, null).text;
+      return OFF.test(f.status) ? d : f.at < now() ? `${d}. Its plane is not in view now.` :
+        f.gate && host.atGate(f.gate) ? `A plane is at Gate ${f.gate} now` : 'Its plane is not in view right now';   // the board does not say it is this flight's
+    }
+    function gateCard(ref) {
+      const it = host.atGate(ref), here = it && flightOf(it), coming = flights.filter(f => f.gate === ref && f.at > now() - 900000 && f.key !== here?.key && !over(f)).slice(0, 5);
+      card.gate = ref; card.extra = here ? [here] : [];
+      const lines = l => l.map(f => `<button class="row flight" data-key="${esc(f.key)}">${rowHTML(f)}</button>`).join('');
+      return head('', 'Barbara Jordan Terminal') + `<h2 tabindex="-1">Gate ${esc(ref)}</h2>
+        <div class="where">${svg('pin')}<span>${it ? 'A plane is here now' : ref === '13' ? 'Bus boarding, with no jet bridge' : 'No plane here now'}</span></div>
+        <div class="next">${walk(ref)}</div>
+        <div class="gate-flights">${here ? `<h3>Here now</h3>${lines([here])}` : ''}${coming.length ? `<h3>Next at this gate</h3>${lines(coming)}` : here ? '' : '<p class="none">No flights listed here for now.</p>'}</div></div>`;
+    }
+    /* Times, gates and status move on while a card is open. Its buttons and the visitor's place in it stay put. */
+    function refresh() {
+      if (!host.cardOpen()) return;
+      const el = $('.ui-card');
+      if (card.gate) {
+        const box = el.querySelector('.gate-flights'), fresh = document.createElement('div');
+        if (!box || box.matches(':hover') || box.contains(document.activeElement)) return;
+        fresh.innerHTML = gateCard(card.gate);
+        const next = fresh.querySelector('.gate-flights');
+        if (next.innerHTML !== box.innerHTML) box.replaceWith(next);
+        return;
+      }
+      if (!picked) return;
+      const previous = picked;
+      picked = picked.plane && items.includes(picked.plane) ? flightOf(picked.plane) : current(picked);
+      // If a gate change breaks the aircraft match, stop following the old
+      // stand. The selected flight may now have a different aircraft or none.
+      if (!planeless && (previous.gate !== picked.gate || OFF.test(picked.status)) &&
+          planeFor(picked) !== host.selected()) return open(picked);
+      if (planeless && !meeting && planeFor(picked)) return open(picked);   // its plane has come into view
+      const put = (sel, text) => { const n = el.querySelector(sel); if (n && n.textContent !== text) n.textContent = text; };
+      put('.leg', leg(picked));
+      put('[data-fact="gate"]', picked.gate || 'Not listed');
+      const button = el.querySelector('[data-act="walk"]');
+      if (button) {
+        const ref = AUS.walkGate(picked);
+        button.hidden = !ref;
+        if (ref && !button.hasAttribute('aria-busy')) put('[data-act="walk"] span', 'Walk to Gate ' + ref);
+      }
+      const boarding = el.querySelector('.boards');
+      if (boarding) boarding.hidden = OFF.test(picked.status);
+      if (picked.at) {
+        put('[data-fact="at"]', time(picked));
+        put('.facts > div:last-child dt', whenWord(picked));
+        put('.boards dt', boardWord(picked));
+        put('[data-fact="boards"]', boards(picked));
+      }
+      if (planeless) put('.where span', whereText(null, picked));
+    }
+    return {
+      gates, current, soon: want => flights.filter(f => f.arrival === (want === 'arrival') && f.at < now() + LIST && !over(f)),
+      render, flightCard, gateCard, planeFor, open, whereText: it => whereText(it, picked),
+      find(q) { const all = AUS.findFlights(flights.filter(f => f.at > now() - 900000), q); return [...all.filter(f => !over(f)), ...all.filter(over)]; }, row: f => ({ html: rowHTML(f), key: f.key }), rowFor: it => rowHTML(flightOf(it)),
+      async byNumber(number) {   // the homepage can ask before the board has arrived
+        for (let i = 0; i < 40 && state === 'loading'; i++) await new Promise(done => setTimeout(done, 100));
+        const key = same(number), is = f => names(f).includes(key);
+        return flights.find(f => is(f) && planeFor(f)) || flights.find(f => is(f) && !over(f)) || flights.find(is);
+      },
+      choose(it, f) { meeting = planeless = false; card.gate = null; const same = [picked, left].find(f => f && planeFor(f) === it); picked = current(f || same || flightOf(it)); left = null; return picked; },
+      take(f, meet) { picked = f; planeless = true; meeting = !!meet; },   // a card without its plane
+      get picked() { return picked; }, get gate() { return card.gate || picked?.gate || seen; }, get lastRow() { return lastRow; },
+      closed() { seen = card.gate || picked?.gate || null; const was = left = picked; setTimeout(() => { if (left === was) left = null; }, 1500); picked = null;   // a plane that parks is swapped for its parked self, and keeps its flight
+         planeless = meeting = false; card.gate = null; },
+    };
+  };
+})();

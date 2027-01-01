@@ -1,0 +1,14 @@
+// Never print the bearer token or source responses.
+import {execFileSync} from 'node:child_process';
+const token=execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-Command',
+  "$ErrorActionPreference='Stop';$s=ConvertTo-SecureString ((Get-Content -LiteralPath .wrangler/observer-read.dpapi -Raw).Trim()); [System.Net.NetworkCredential]::new('', $s).Password"],
+  {cwd:new URL('../',import.meta.url),encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim();
+const check=process.argv.includes('--check');
+const r=await fetch('https://open-aus-observer.aus-live.workers.dev/'+(check?'check':'status'),{
+  method:check?'POST':'GET',
+  redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token}});
+if(!r.ok)throw Error('Observer status HTTP '+r.status);
+const {trigger,polling,at,latest,streak,alerts,days,today,actionable}=await r.json();
+const seconds=Math.round((Date.now()-Date.parse(at))/1000);
+console.log(JSON.stringify({trigger,polling,at,seconds,latest,streak,alerts,actionable,today,previous:days?.[0]},null,2));
+if(!Number.isFinite(seconds)||seconds>240)process.exitCode=2;

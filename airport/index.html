@@ -1,0 +1,2281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A host may serve this page at the folder's address without the closing slash, which would make every
+     relative file here load from the wrong place. Put the slash back before anything else loads. -->
+<script>if (/\/[^/.]+$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://openausairport.com/airport/">
+<title>Austin Airport Map in 3D – Gates and Aircraft | Open AUS</title>
+<meta name="description" content="Explore an interactive map of Austin-Bergstrom International Airport (AUS). See the gates, taxiways and runways from above or follow a plane.">
+<meta property="og:site_name" content="Open AUS">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Austin Airport Map in 3D – Gates and Aircraft | Open AUS">
+<meta property="og:description" content="Explore an interactive map of Austin-Bergstrom International Airport (AUS). See the gates, taxiways and runways from above or follow a plane.">
+<meta property="og:url" content="https://openausairport.com/airport/">
+<meta property="og:image" content="https://openausairport.com/airport/open-aus.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Open AUS - Austin-Bergstrom in 3D at sunset">
+<meta name="twitter:image" content="https://openausairport.com/airport/open-aus.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23dc5f35'/%3E%3Cpath fill='white' d='M15 5h2v8l9 5v2l-9-3v6l3 2v2l-4-1-4 1v-2l3-2v-6l-9 3v-2l9-5z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="modulepreload" href="../vendor/three-r160/three.module.min.js">
+<link rel="modulepreload" href="../vendor/three-r160/OrbitControls.js">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap">
+<style>
+  :root { --ui: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif; --serif: "Instrument Serif", Georgia, serif; --soft: rgba(255, 255, 255, 0.8); --glass: rgba(38, 30, 36, 0.32); --edge: rgba(255, 255, 255, 0.32); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { background: #cfa99a; color: #fff; font: 15px/1.4 var(--ui); -webkit-font-smoothing: antialiased; }
+  canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: fixed; z-index: 2; text-shadow: 0 1px 14px rgba(40, 24, 28, 0.45); }
+  body.bare .hud { display: none; }
+  .title { top: 26px; left: 30px; }
+  .title small { display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); }
+  .title h1 { margin: 4px 0 0; font-weight: 500; font-size: clamp(26px, 3.4vw, 44px); letter-spacing: -0.02em; line-height: 1.05; }
+  .title h1 i { font: italic 400 1.12em var(--serif); }
+  .title p { margin: 8px 0 0; max-width: 340px; color: var(--soft); font-size: 14px; }
+  .views { left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: calc(100vw - 32px); text-shadow: none; }
+  .hud button { font: inherit; font-size: 14px; color: #fff; background: var(--glass); border: 1px solid var(--edge); border-radius: 999px; padding: 8px 16px; cursor: pointer; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .hud button:hover, .hud button.on { border-color: #fff; }
+  .hud button.on { background: rgba(255, 255, 255, 0.24); }
+  .views .row { flex-basis: 100%; height: 0; }
+  .parts { right: 30px; top: 26px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; text-shadow: none; }
+  .parts small { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); text-shadow: 0 1px 14px rgba(40, 24, 28, 0.45); }
+  .parts button { font-size: 12px; padding: 5px 12px; }
+  .parts button.off { opacity: 0.5; }
+  .parts button.err { border-color: #ffb3aa; color: #ffb3aa; }
+  .parts button.todo { opacity: 0.45; border-style: dashed; cursor: default; }
+  /* The opening screen: the sky the scene is about to come down through, the name, and a progress line that keeps
+     moving. The bar and its sheen are transforms, which the browser animates on its own thread, so they glide on
+     through the moments when building a piece holds the page still. */
+  #veil { position: fixed; inset: 0; z-index: 5; display: grid; grid-template-rows: 1fr auto; place-items: center; pointer-events: none; color: #fff; text-align: center;
+    background: radial-gradient(90% 60% at 22% 100%, rgba(255, 214, 170, 0.75) 0%, rgba(255, 214, 170, 0) 70%), linear-gradient(180deg, #2c5a97 0%, #4b82c0 30%, #8fb5dc 58%, #dcd9d6 80%, #f4cfae 100%); }
+  #veil .ld { text-shadow: 0 1px 4px rgba(12,40,73,.5); display: flex; flex-direction: column; align-items: center; padding: 0 24px; transition: opacity 0.7s, transform 0.7s; }
+  #veil .mark { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.92; }
+  #veil .mark svg { width: 30px; height: 30px; }
+  #veil h1 { margin: 22px 0 0; font-weight: 500; font-size: clamp(40px, 6.6vw, 96px); letter-spacing: -0.028em; line-height: 1.02; text-shadow: 0 2px 30px rgba(20, 40, 80, 0.25); }
+  #veil h1 i { font: italic 400 1.1em var(--serif); }
+  #veil .sub { margin: 16px 0 0; max-width: 520px; font-size: clamp(14px, 1.3vw, 17px); line-height: 1.5; opacity: 0.9; }
+  #veil .load { margin-top: 40px; width: min(320px, 70vw); }
+  #veil .track { position: relative; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
+  #veil .fill { position: absolute; inset: 0; border-radius: 2px; background: #fff; transform-origin: 0 50%; transform: scaleX(0.02); transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); will-change: transform; }
+  #veil .sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); animation: sheen 1.5s linear infinite; will-change: transform; }
+  @keyframes sheen { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+  #veil .row { margin-top: 12px; display: flex; justify-content: space-between; gap: 16px; font-size: 13px; font-variant-numeric: tabular-nums; opacity: 0.92; }
+  #veil .foot { margin: 0; padding: 0 24px 26px; font-size: 12.5px; letter-spacing: 0.04em; color: #5b4636; opacity: 0.9; transition: opacity 0.7s; }   /* dark, on the pale foot of the sky */
+  #veil.built .ld { opacity: 0; transform: translateY(-10px); }   /* the words go first, then the sky gives way to the scene */
+  #veil.built .foot { opacity: 0; }
+  #veil.exploring { background:none; display:flex; align-items:flex-end; justify-content:center; padding-bottom:24px }
+  #veil.exploring .ld { background:#162331dd; border-radius:14px; padding:14px 18px; gap:12px }
+  #veil.exploring h1, #veil.exploring .foot { display:none }
+  #veil.exploring .load, #veil.exploring .sub { margin:0; font-size:13px }
+  @media (prefers-reduced-motion: reduce) { #veil .sheen { animation: none; opacity: 0; } #veil .fill { transition: none; } }
+  @media (max-width: 720px) { .parts, .title p { display: none; } }
+</style>
+<link rel="stylesheet" href="cockpit/cockpit.css">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="inside/walk.css">
+<link rel="stylesheet" href="terminal-map.css">
+<link rel="stylesheet" href="flights.css">
+<link rel="stylesheet" href="finder.css">
+<link rel="stylesheet" href="../graphics.css">
+<link rel="stylesheet" href="../evidence/panel.css">
+<script defer src="../evidence/panel.js"></script>
+</head>
+<body class="cinematic">
+<canvas id="stage" data-worker="paint-worker.js" data-inside="inside/shops.js inside/interiors.js inside/concourse.js inside/plan.js inside/model.js inside/arrivals.js inside/claim.js inside/curb.js inside/baggage.js inside/walk.js" data-cockpit="cockpit/deck.js cockpit/art.js cockpit/view.js"></canvas>
+<!-- Local builder tools, shown with ?dev=1 -->
+<div class="hud parts" id="parts"><small>Pieces</small></div>
+<div class="hud views" id="views">
+  <button data-view="overview">Overview</button>
+  <button data-view="apron">Apron</button>
+  <button data-view="gate">At a gate</button>
+  <button data-view="ramp">Ramp level</button>
+  <button data-view="taxi">Holding point</button>
+  <button data-view="runway">Runway 18L</button>
+  <button data-view="top">From above</button>
+  <span class="row"></span>
+  <button data-view="field">Whole airport</button>
+  <button data-view="west">West gates</button>
+  <button data-view="landside">Garages</button>
+  <button data-view="tower">Tower</button>
+  <button data-view="cargo">Cargo</button>
+  <button data-view="ga">Private aviation</button>
+  <button data-view="west18">Runway 18R</button>
+</div>
+<noscript>
+  <style>body{overflow:auto;background:#152139;color:white}#veil,#views{display:none}#guide{position:relative;z-index:10;max-width:40rem;margin:10vh auto;padding:1.5rem;font:18px/1.6 system-ui}#guide a{color:inherit}</style>
+  <section id="guide">
+    <h1>Austin-Bergstrom International Airport (AUS)</h1>
+    <p>Open AUS is an independent 3D map of Austin’s airport. Explore the Barbara Jordan Terminal, find gates and follow aircraft taxiing, taking off and landing.</p>
+    <p>Enable JavaScript to open the interactive map. Live positions are delayed and gate occupancy is estimated. A labeled replay is available during tracking outages.</p>
+    <a href="/">About Open AUS</a> · <a href="/plane/">Explore the aircraft model</a> · <a href="/evidence/">Share airport photos</a>
+  </section>
+</noscript>
+<div id="veil" role="status" aria-live="polite">
+  <div class="ld">
+    <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#dc5f35"/><path d="M16 5c1 0 1.6 1 1.6 2.6V13l8.4 5v2.4l-8.4-2.6v5l2.4 1.8V26L16 25l-4 1v-1.4l2.4-1.8v-5L6 20.4V18l8.4-5V7.6C14.4 6 15 5 16 5z" fill="#fff"/></svg><span>Open AUS</span></div>
+    <h1>Austin’s airport, <i>in&nbsp;3D.</i></h1>
+    <p class="sub">Follow live flights and find gates in the Barbara Jordan Terminal.</p>
+    <div class="load"><div class="track"><i class="fill"></i><i class="sheen"></i></div><div class="row"><span class="what">Getting ready</span><span class="pct">0%</span></div></div>
+  </div>
+  <p class="foot">Austin, Texas · AUS / KAUS</p>
+</div>
+<main id="fail" hidden></main>
+<section id="aircraft-sources" hidden>
+  <p>ADS-B provides reported airline positions near Austin. We filter the reports and remove registrations and aircraft addresses before plotting the flights in 3D.</p>
+  <p><strong>Primary and recorded data</strong><br>
+    <span id="lol-credit"><a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>)</span> · Every 15 seconds to 3 minutes when available.</p>
+  <p><strong>Backup feed</strong><br>
+    <span id="avio-credit">Data: <a href="https://avioadsb.org" target="_blank" rel="noopener">AvioADSB</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>)</span> · Every 15 minutes when available.</p>
+  <p id="fi-credit">Local backup · <a href="https://adsb.fi/" target="_blank" rel="noopener">adsb.fi</a></p>
+  <p><strong>Gates and routes</strong><br>We use recent arrivals, departures and gate assignments from the <a href="https://www.flyaustin.com/" target="_blank" rel="noopener">AUS flight board</a> to estimate which aircraft are parked and where they fly next. ADS-B positions take priority. The board uses HTTP, so its data cannot be authenticated in transit. Confirm your gate with the airline.</p>
+</section>
+
+<script src="data.js"></script>
+<script>
+// Keep local rendering overrides out of shared viewer links. Preserve flight,
+// gate and camera navigation, and the renderer's one-load recovery parameter.
+window.AUS.localTools = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+if (!window.AUS.localTools) {
+  const url = new URL(location.href);
+  for (const key of ['dev','look','weather','quality','vehicles','traffic','flights']) {
+    if (url.searchParams.has(key)) url.searchParams.delete(key);
+  }
+  if (url.href !== location.href) history.replaceState(history.state, '', url.href);
+}
+</script>
+<script src="../graphics.js"></script>
+<script src="replay.js"></script>
+<script src="live.js"></script>
+<script src="kit.js"></script>
+<script src="solar.js"></script>
+<script src="first-view.js"></script>
+<script src="field.js"></script>
+<!-- Only the full scene uses these: the city, the countryside, ramp vehicles and detailed cars. Phones never fetch them. -->
+<script src="pieces/vehicles.js" type="text/full"></script>
+<script src="pieces/campus.js" type="text/full"></script>
+<script src="pieces/downtown.js" type="text/full"></script>
+<script src="pieces/city-routes.js" type="text/full"></script>
+<script src="pieces/city-roads.js" type="text/full"></script>
+<script src="pieces/perimeter.js" type="text/full"></script>
+<script src="pieces/region-data.js" type="text/full"></script>
+<script src="pieces/region.js" type="text/full"></script>
+<script src="pieces/horizon.js" type="text/full"></script>
+<script src="carkit.js" type="text/full"></script>
+<script src="fleet.js" type="text/full"></script>
+<script src="cars/crossover-compact.js" type="text/full"></script>
+<script src="cars/ev-crossover.js" type="text/full"></script>
+<script src="cars/ev-sedan.js" type="text/full"></script>
+<script src="cars/minivan.js" type="text/full"></script>
+<script src="cars/pickup-full.js" type="text/full"></script>
+<script src="cars/pickup-mid.js" type="text/full"></script>
+<script src="cars/sedan-compact.js" type="text/full"></script>
+<script src="cars/sedan-mid.js" type="text/full"></script>
+<script src="cars/shuttle-bus.js" type="text/full"></script>
+<script src="cars/suv-full.js" type="text/full"></script>
+<script src="cars/suv-mid.js" type="text/full"></script>
+<script src="cars/van-full.js" type="text/full"></script>
+<script>
+{
+  const tags = [...document.querySelectorAll('script[type="text/full"]')];
+  const add = (name, props) => document.head.append(Object.assign(document.createElement(name), props));
+  if (!matchMedia('(pointer: coarse)').matches) for (const t of tags) add('link', { rel: 'preload', as: 'script', href: t.src });
+  // Runs them in order. A file that fails only costs its own piece.
+  window.fullScene = () => Promise.all(tags.map(t => new Promise(done => add('script', { src: t.src, async: false, onload: done, onerror: done }))));
+}
+</script>
+<script src="../plane/aircraft.js"></script>
+<script src="../plane/exhaust.js"></script>
+<script src="../plane/gear.js"></script>
+<script src="../plane/reversers.js"></script>
+<script src="../plane/types/b737.js"></script>
+<script src="../plane/types/a320.js"></script>
+<script src="../plane/types/e175.js"></script>
+<script src="../plane/types/a220.js"></script>
+<script src="../plane/types/b767.js"></script>
+<script src="../plane/types/widebody.js"></script>
+<script src="../plane/types/crj.js"></script>
+<script src="../plane/types/bizjet.js"></script>
+<script src="../plane/types/c208.js"></script>
+<script src="../plane/types/aus-airlines.js"></script>
+<script src="../plane/types/specials.js"></script>
+<!-- the pieces of the airport: one file each, built in this order -->
+<script src="pieces/roads.js"></script>
+<script src="pieces/trainer.js"></script>
+<script src="pieces/ground.js"></script>
+<script src="ground-lite.js"></script>
+<script src="shades.js"></script>
+<script src="daylight.js"></script>
+<script src="effects.js"></script>
+<script src="software-field.js"></script>
+<script src="pieces/runway.js"></script>
+<script src="pieces/markings.js"></script>
+<script src="approach.js"></script>
+<script src="sky.js"></script>
+<script src="pieces/terminal.js"></script>
+<script src="pieces/bridges.js"></script>
+<script src="pieces/context.js"></script>
+<script src="pieces/south.js"></script>
+<script src="pieces/airside.js"></script>
+<script src="pieces/landside.js"></script>
+<script src="../plane/at-aus.js"></script>
+<script src="commercial.js"></script>
+<script src="flight-board.js"></script>
+<script src="traffic.js"></script>
+<script src="departures.js"></script>
+<script src="operations.js"></script>
+<script src="glide.js"></script>
+<script src="surface.js"></script>
+<script src="tracking.js"></script>
+<script src="movement.js"></script>
+<script src="route-data.js"></script>
+<script src="film.js"></script>
+<script src="welcome.js"></script>
+<script src="seating.js"></script>
+<script src="terminal-map.js"></script>
+<script src="flights.js"></script>
+<script src="finder.js"></script>
+<script src="ui.js"></script>
+<script type="module">
+(window.AUS.begin || window.startAUS)(async ({ THREE, OrbitControls, canvas, renderer, lite, software, graphics, pixelRatio, stopped, opening }) => {
+const Q = new URLSearchParams(location.search);
+const AUS = window.AUS, D = AUS.data;
+if (!lite) await window.fullScene();
+const ORDER = ['ground', 'runway', 'markings', 'terminal', 'bridges', 'vehicles', 'context', 'airside', 'landside', 'horizon'];
+const ONLY = Q.get('only') ? Q.get('only').split(',') : null;      // ?only=ground,runway builds just those
+const HIDE = Q.get('hide') ? Q.get('hide').split(',') : [];        // ?hide=vehicles leaves those out
+const WITH_AIRCRAFT = AUS.live.hosted || Q.get('aircraft') !== '0';                   // ?aircraft=0 for an empty apron
+const attempt=AUS.report || null;
+let sceneryPending=!!canvas.dataset.scenery;
+const scenery = new Promise(resolve=>{
+  if (!sceneryPending) return resolve(true);
+  const script=document.createElement('script');
+  script.src=canvas.dataset.scenery;
+  script.onload=()=>{sceneryPending=false; resolve(true);};
+  script.onerror=()=>resolve(false);
+  document.head.append(script);
+});
+if (!opening && !await scenery) throw Error('Could not load airport scenery');
+if (Q.get('hud') === '0') document.body.classList.add('bare');
+if (Q.get('dev') === '1') document.body.classList.add('dev');   // ?dev=1 shows the builder tools: pieces and checking views
+if (!opening) renderer.setPixelRatio(pixelRatio());
+const thrifty = lite && !software && !graphics.plain;   // a phone's shadows: drawn once for an area and reused (shades.js)
+renderer.shadowMap.enabled = !opening && (!lite || thrifty);
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
+renderer.shadowMap.type = thrifty ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+if (thrifty) {   // four reads of the shadow map in place of seventeen, blended so its edges stay soft
+  const C = THREE.ShaderChunk, one = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );\n\t\t#endif';
+  if (C.shadowmap_pars_fragment.indexOf(one) < 0) console.warn('shadows: three.js has changed, their edges are hard');
+  C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(one, `vec2 st = shadowCoord.xy * shadowMapSize - 0.5, sf = fract( st ), s1 = 1.0 / shadowMapSize, s0 = ( floor( st ) + 0.5 ) * s1;
+      shadow = mix( mix( texture2DCompare( shadowMap, s0, shadowCoord.z ), texture2DCompare( shadowMap, s0 + vec2( s1.x, 0.0 ), shadowCoord.z ), sf.x ),
+        mix( texture2DCompare( shadowMap, s0 + vec2( 0.0, s1.y ), shadowCoord.z ), texture2DCompare( shadowMap, s0 + s1, shadowCoord.z ), sf.x ), sf.y );
+    #endif`);
+}
+/* the look (kit.js, AUS.LOOK): the tone curve and the grade are one function in the shader every material already
+   runs, so a richer picture costs no extra pass over the screen */
+const LOOK = AUS.LOOK;
+const followTime=AUS.solar.auto && Q.get('view')!=='ortho';
+if (!software && LOOK.tone === 'neutral') {
+  const stub = 'vec3 CustomToneMapping( vec3 color ) { return color; }', f = (v) => Number(v).toFixed(3);
+  if (THREE.ShaderChunk.tonemapping_pars_fragment.indexOf(stub) < 0) console.warn('tone curve: three.js has changed, the grade is off');
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(stub, `vec3 CustomToneMapping( vec3 color ) {
+    color *= toneMappingExposure;
+    float x = min( color.r, min( color.g, color.b ) );
+    color -= 0.3 * ( x < 0.08 ? x - 6.25 * x * x : 0.04 );   // a third of the curve's toe: all of it crushed the shadows
+    float peak = max( color.r, max( color.g, color.b ) );
+    if ( peak >= 0.76 ) { float newPeak = 1.0 - 0.0576 / ( peak - 0.52 ); color *= newPeak / peak; color = mix( color, vec3( newPeak ), 1.0 - 1.0 / ( 0.15 * ( peak - newPeak ) + 1.0 ) ); }
+    float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), mx = max( color.r, max( color.g, color.b ) ), mn = min( color.r, min( color.g, color.b ) );
+    color = clamp( mix( vec3( l ), color, ${f(LOOK.sat)} * ( 1.0 + ${f(LOOK.vib)} * ( 1.0 - ( mx > 0.0 ? ( mx - mn ) / mx : 0.0 ) ) ) ), 0.0, 1.0 );
+    vec3 g = pow( color, vec3( 0.4545 ) ); g = mix( g, g * g * ( 3.0 - 2.0 * g ), ${f(LOOK.contrast)} );
+    return pow( g, vec3( 2.2 ) );
+  }`);
+  renderer.toneMapping = THREE.CustomToneMapping;
+} else renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = LOOK.exposure;
+
+/* the cinematic haze: the same fog, colored by where you look. Toward the sun it glows, away from it it cools, and it
+   meets the sky at the horizon because both read the same colors. A few instructions, no extra pass. */
+const skyAt0 = (stops) => new THREE.Color().setStyle(stops.find((s) => s[0] === 0)[1], THREE.LinearSRGBColorSpace).toArray().map((v) => v.toFixed(4)).join(', ');
+if (!followTime && LOOK.lean && !software) {
+  const S = Math.hypot(0.9, 0.436), C = THREE.ShaderChunk;
+  C.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogRay;\n#endif';
+  C.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z;\n vFogRay = mvPosition.xyz * mat3( viewMatrix );\n#endif';
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n varying vec3 vFogRay;');
+  C.fog_fragment = `#ifdef USE_FOG
+    float fogDist = length( vFogRay ), fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogDist * fogDist );
+    float toSun = 0.5 + 0.5 * dot( vFogRay.xz / max( 1e-3, length( vFogRay.xz ) ), vec2( ${(-0.9 / S).toFixed(4)}, ${(0.436 / S).toFixed(4)} ) );
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( vec3( ${skyAt0(LOOK.skyAway)} ), vec3( ${skyAt0(LOOK.sky)} ), toSun * toSun ), fogFactor );
+  #endif`;
+}
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(new THREE.Color(LOOK.fog), LOOK.fogMax);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 60000);
+
+/* golden hour: a low sun in the west-southwest. +x is east and +z is south. */
+const ELEV = THREE.MathUtils.degToRad(LOOK.sunElev);
+const SUN = new THREE.Vector3(-0.9 * Math.cos(ELEV), Math.sin(ELEV), 0.436 * Math.cos(ELEV)).normalize();
+/* The cinematic sky: two gradients mixed by the direction of the sun, a high broken layer in perspective and a bank of
+   cumulus on the horizon, both lit from the sun's side. Painted once; the reported cloud cover sets how much. */
+function skyTexture(c) {
+  const t = new THREE.CanvasTexture(c);
+  if(cycle) return t;
+  t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+function makeSky(report) {
+  if (cycle || (LOOK.lean && !software)) return skyTexture(AUS.paintSky({ lite, LOOK, SUN, report, cloudsOnly:!!cycle }));
+  const W = lite ? 1024 : 2048, H = W / 2, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const yOf = (deg) => H * (0.5 - deg / 180);
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  for (const [deg, col] of LOOK.sky) grad.addColorStop(yOf(deg) / H, col);
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  let sd = 5;
+  const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const layers=report?.clouds || [];
+  const cover=Math.max(0,...layers.map(c=>({FEW:18,SCT:45,BKN:95,OVC:160,VV:165})[c.cover]||0));
+  const low=layers.find(c=>c.base!=null)?.base??9000;
+  if(cover>80) {
+    g.fillStyle=cover>120?'rgba(155,165,176,.67)':'rgba(175,183,192,.30)';
+    g.fillRect(0,0,W,H/2);
+  }
+  for (let i = 0; i < (report?cover:46); i++) {
+    const x = rnd() * W, y = yOf(3 + Math.min(12,low/1300) + rnd() * (cover>80?65:34)), w = 120 + rnd() * 380, h = (5 + rnd() * 16) * (cover>80?2.5:1);
+    const gr = g.createRadialGradient(x, y, 0, x, y, w);
+    gr.addColorStop(0, `rgba(${LOOK.cloud})`); gr.addColorStop(1, `rgba(${LOOK.cloud.replace(/[^,]+$/, '0')})`);
+    g.save(); g.translate(x, y); g.scale(1, h / w); g.translate(-x, -y);
+    g.fillStyle = gr; g.fillRect(x - w, y - w, w * 2, w * 2);
+    g.restore();
+  }
+  const sx = (Math.atan2(SUN.z, SUN.x) / (2 * Math.PI) + 0.5) * W, sy = yOf(THREE.MathUtils.radToDeg(Math.asin(SUN.y)));
+  g.globalCompositeOperation = 'lighter';
+  for (const [radius, rgba] of LOOK.glow) {
+    const r = radius * W / 2048;
+    const col = `rgba(${rgba})`;
+    for (const dx of [-W, 0, W]) {
+      const gr = g.createRadialGradient(sx + dx, sy, 0, sx + dx, sy, r);
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,200,150,0)');
+      g.fillStyle = gr; g.fillRect(sx + dx - r, sy - r, r * 2, r * 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  return t;
+}
+// null means the initial lighting pass is pending. The string 'null' is a clear sky.
+let skyTex, skyReport=null, skyKey=null, haze=1, previewTime=null;
+function updateTime(drag=false){
+  if(!cycle) return;
+  const ms=previewTime??Date.now();
+  const state=cycle.update(ms,drag);
+  shades?.setSun(sun.intensity);
+  const clock=document.querySelector('[data-austin-clock]');
+  if(clock){
+    const label=AUS.solar.clock.format(ms);
+    clock.textContent=(previewTime===null?'':'Preview · ')+label+' · '+state.phase;
+    const slider=document.querySelector('[data-sky-time]');
+    if (!slider) return;
+    slider.value=AUS.solar.minute(ms);
+    slider.setAttribute('aria-valuetext',label);
+    document.querySelector('[data-sky-label]').textContent=label;
+    document.querySelector('[data-sky-now]').disabled=previewTime===null;
+  }
+}
+let pendingSky;
+// A report may arrive before the first lighting pass. Share that job and
+// discard obsolete results if the weather changes while it is running.
+async function updateSky(report, key) {
+  let image;
+  if (threaded && (cycle || LOOK.lean) && window.OffscreenCanvas && AUS.skyWorker && Q.get('sky') !== 'main') {
+    image = await prepareOffThread(AUS.skyWorker, {
+      lite, cloudsOnly:!!cycle, LOOK: { sky: LOOK.sky, skyAway: LOOK.skyAway, glow: LOOK.glow },
+      SUN: { x: SUN.x, y: SUN.y, z: SUN.z }, report: report ? { clouds: report.clouds } : null
+    });
+  }
+  // Delay a *replacement* weather texture until the camera is still. Initial
+  // lighting always gets its sky before we arm the descent.
+  if (skyTex && approach?.ready) await approach.finished;
+  if (stopped() || skyKey !== key) { image?.close(); return; }
+  const prev = skyTex;
+  if (image) {
+    const c = document.createElement('canvas');
+    c.width = image.width; c.height = image.height;
+    c.getContext('2d').drawImage(image, 0, 0);
+    image.close();
+    skyTex = skyTexture(c);
+    performance.mark('aus-sky-worker');
+  } else skyTex = makeSky(report);
+  if (cycle) {
+    cycle.weather(skyTex, report);
+    updateTime();
+  } else {
+    scene.background = skyTex;
+    prev?.dispose();
+  }
+  requestDraw();
+}
+let observation=null, weatherMode=Object.hasOwn(AUS.effects.presets,Q.get('weather'))?Q.get('weather'):'live';
+let conditions=AUS.effects.conditions(null);
+function weather(report){
+  observation=report;
+  if(weatherMode==='live')applyConditions(report);
+}
+function applyConditions(report){
+  const key = JSON.stringify(report ? report.clouds || [] : null);
+  conditions=AUS.effects.conditions(report);
+  haze=conditions.haze;
+  if(!cycle){
+    const flat=report?.clouds?.some(c=>['OVC','VV'].includes(c.cover));
+    sun.intensity=LOOK.sunInt*(flat ? .35 : 1);
+    renderer.shadowMap.needsUpdate=true;
+  }
+  // Retain early weather for both Austin time and the fixed lighting presets.
+  // Cloud painting can wait until the viewer has its first interactive frame.
+  skyReport=report;
+  if(skyKey!==null && key!==skyKey){
+    skyKey=key;
+    pendingSky = updateSky(report, key);
+  }
+  const wind=report && report.wspd!=null ? {
+    angle:typeof report.wdir==='number' ? -(90+report.wdir)*Math.PI/180 : Math.PI/2,
+    variable:report.wdir==='VRB',speed:report.wspd,gust:report.wgst || report.wspd
+  } : null;
+  AUS.wind=wind;
+  groups.context?.userData.wind?.(0);
+  groups.airside?.traverse(obj=>{
+    if(!obj.isInstancedMesh || !obj.name.endsWith('|sock')) return;
+    const mat=new THREE.Matrix4(), pos=new THREE.Vector3();
+    for(let i=0;i<obj.count;i++){
+      obj.getMatrixAt(i,mat);
+      pos.setFromMatrixPosition(mat);
+      obj.setMatrixAt(i,mat.makeRotationY(wind?.angle??2.3).setPosition(pos));
+    }
+    obj.instanceMatrix.needsUpdate=true;
+  });
+  requestDraw();
+}
+function lightScene() {
+  if (!skyTex) {
+    skyKey=JSON.stringify(skyReport ? skyReport.clouds || [] : null);
+    skyTex=makeSky(skyReport);
+    if(cycle) cycle.weather(skyTex,skyReport);
+  }
+  if(cycle){
+    updateTime();
+    return;
+  }
+  scene.background = skyTex;
+  if (software) return;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(skyTex).texture;
+  pmrem.dispose();
+}
+const hemi=new THREE.HemisphereLight(new THREE.Color(LOOK.hemiSky),new THREE.Color(LOOK.hemiGround),LOOK.hemiInt);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(new THREE.Color(LOOK.sun), LOOK.sunInt);
+sun.castShadow = renderer.shadowMap.enabled;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.05;
+sun.shadow.radius = 3;
+scene.add(sun, sun.target);
+const shades = thrifty ? AUS.shades(THREE, scene, SUN) : null;
+const cycle=followTime?AUS.daylight(THREE,scene,renderer,sun,hemi,SUN,software,requestDraw):null;
+if (!opening) lightScene();
+else {
+  scene.background=new THREE.Color(LOOK.fog);
+  updateTime();
+}
+/* the shadow map follows what the camera is looking at, so shadows stay sharp wherever you are */
+function aimShadows(center, reach) {
+  renderer.shadowMap.needsUpdate = true;
+  // Lift the test off the surface by about a step of the map. With a sun this low, less than that stripes flat ground.
+  sun.shadow.normalBias = Math.max(0.05, 1.6 * 2 * reach / sun.shadow.mapSize.x);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 10, far: reach * 6 + 400 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.copy(center); sun.target.updateMatrixWorld();
+  sun.position.copy(center).addScaledVector(SUN, reach * 3 + 200);
+}
+
+/* a plain floor under everything, so the scene is never empty while pieces are being built */
+{
+  // Drawn first and left out of the depth buffer. A sheet this size is too coarse to compare with the ground a few
+  // centimeters above it, and at some angles whole patches of grass lost to it.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshStandardMaterial({ color: 0x8f8a7c, roughness: 1, depthWrite: false }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.06; floor.receiveShadow = true; floor.renderOrder = -100; floor.name = 'floor';
+  floor.visible=!opening;
+  scene.add(floor);
+}
+
+/* aircraft at the gates and on the move */
+// Count only the layers included by this graphics mode and view.
+const buildOrder = opening
+  ? ['terminal','bridges','runway','markings','vehicles','context','airside','landside','ground','horizon']
+  : lite ? ORDER : [...ORDER.slice(1), 'ground'];
+function skipReason(name) {
+  if (software && !['ground','terminal','bridges','airside','landside'].includes(name)) return 'skipped';
+  if (lite && !ONLY && ['vehicles','horizon'].includes(name)) return 'skipped';
+  if (!sceneryPending && !AUS.pieces[name]) return 'not built';
+  if ((ONLY && !ONLY.includes(name)) || HIDE.includes(name)) return 'skipped';
+}
+// Landscape textures take most of the work in full mode. Give them a
+// proportional part of the bar and let the browser paint between batches.
+const weight = name => name === 'horizon' ? 18 : name === 'ground' && !lite ? 4 : 1;
+const deferHorizon = !skipReason('horizon') && !ONLY && !Q.has('dev') && (!Q.has('view') || Q.get('view')==='curb') && !Q.has('introAt');
+// A phone opens as soon as the airport itself is up. Trees, lots and field details follow.
+const deferDetails = !opening && lite && !software && !ONLY && !['dev', 'view', 'introAt', 'pick'].some(key => Q.has(key));
+const later = name => name === 'horizon' ? deferHorizon : deferDetails && ['airside', 'landside'].includes(name);
+const totalSteps = buildOrder.reduce((sum,name) => sum + (skipReason(name) || later(name) ? 0 : weight(name)), 2);
+const unfinished = [];
+let landscapeJob;
+function focusLandscape() {
+  // Look through the selected aircraft along its upcoming path. Before
+  // selection, favor the next touchdown and then the other active flights.
+  const points=[];
+  const selected=ui?.selectedGroup;
+  for(const m of movers){
+    const d=m.arrival || m.departure;
+    if(!d?.path) continue;
+    const focused=m.group===selected;
+    const weight=focused ? 0 : selected ? 1800 : m.arrival && m.pose.height>0 ? 0 : 900;
+    for(const seconds of [0,6,18,36]){
+      const p=d.path.sample(Math.min(d.path.duration,d.t+seconds));
+      points.push([p.x,p.z,weight+seconds*20]);
+      if(focused){
+        const f=550/Math.max(1,camera.position.distanceTo(controls.target));
+        points.push([p.x+(controls.target.x-camera.position.x)*f,p.z+(controls.target.z-camera.position.z)*f,seconds*20]);
+      }
+    }
+  }
+  return points;
+}
+let inputUntil=0;
+const postpone=()=>{inputUntil=performance.now()+220;};
+const inputEvents=['pointerdown','keydown','wheel','input','focusin'];
+if (opening) for(const event of inputEvents) window.addEventListener(event,postpone,true);
+const nextPaint = async () => {
+  const deadline = performance.now()+250;
+  do {
+    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  } while (opening && (opening.interacting || performance.now()<inputUntil) && performance.now()<deadline);
+};
+const veil = document.getElementById('veil'), loadBar = veil.querySelector('.fill'), loadText = veil.querySelector('.what'), loadPct = veil.querySelector('.pct');
+const loadTo = (f) => { loadBar.style.transform = `scaleX(${Math.max(0.02, f).toFixed(3)})`; loadPct.textContent = Math.round(f * 100) + '%'; };
+const STEPS = { aircraft: 'Parking the aircraft', ground: 'Laying the ground', runway: 'Painting the runways', markings: 'Painting lines, lights and signs', terminal: 'Building the terminal', bridges: 'Placing the jet bridges', vehicles: 'Bringing out the vehicles', context: 'Raising masts and fences', airside: 'Building hangars, cargo and the tower', landside: 'Building garages and hotels', horizon: 'Drawing the city around it' };
+let stepsDone = 0;
+async function progress(name) {   // say what is being built, and let the page paint before building it
+  loadText.textContent = STEPS[name] || 'Building';
+  loadTo(stepsDone / totalSteps);
+  stepsDone += weight(name);
+  performance.mark('build ' + name);   // for measuring where loading time goes
+  await nextPaint();
+}
+if (!opening) await progress('aircraft');
+const kit = AUS.makeKit(THREE);
+const painting = opening && !lite ? AUS.preparePaint(canvas.dataset.worker, kit) : null;
+const replaySchedule = !AUS.live.hosted && Q.get('flights') === 'departures';
+const operations = location.hostname==='aus-preview.test' && Q.get('flights')==='operations';
+const snapshot = operations || replaySchedule || (!AUS.live.hosted && Q.get('flights') === 'snapshot') ? await AUS.flightBoard.read(replaySchedule,operations) : null;
+const initial=await attempt;
+const live=WITH_AIRCRAFT && ((!AUS.live.hosted && Q.get('flights')==='reports') || !!initial?.data);
+const fallback=!!initial && !live;
+const demo = !snapshot && !live;
+const specials = demo && !AUS.live.hosted && Q.get('flights')==='specials';
+const localDate = new Intl.DateTimeFormat('sv-SE',{ timeZone:'America/Chicago' }).format(new Date());
+const season = Q.has('season') ? Q.get('season') === 'summer' : localDate>='2027-04-11' && localDate<='2027-10-29';
+// In running Explore traffic the Gate 2 flight is inbound and Gate 16
+// is occupied. Keep the parked lineup for stills and direct gate links.
+const STILL = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const runLights=!software && WITH_AIRCRAFT ? AUS.effects.lamps(THREE,scene,renderer) : null;
+const precipitation=!software ? AUS.effects.precipitation(THREE,scene,lite) : null;
+let lighting=true, effectTime=0;
+const exhaust = !software && !STILL && WITH_AIRCRAFT ? window.Aircraft.exhaust.create(THREE, scene, renderer, lite) : null;
+const activeDemo = demo && !specials && WITH_AIRCRAFT && !season && !software &&
+  Q.get('traffic')!=='0' && !Q.has('dev') && !Q.has('pick') &&
+  !STILL;
+const landingGate = activeDemo ? '2' : '16';
+const lineup = activeDemo
+  ? AUS.plan.map(row => row.gate==='2' ? AUS.gateOptions.find(r=>r.gate==='16') : row)
+  : AUS.plan;
+const openingTraffic = [['21','takeoff',0],[landingGate,'landing',activeDemo ? -15 : 0],['8','taxi',100]];
+const specialRows = specials ? AUS.specialFlights(window.FLEET) : [];
+const plan = live ? [] : snapshot ? snapshot.rows : specials ? [
+  ...specialRows.filter(row=>!openingTraffic.some(([gate])=>gate===row.gate)),
+  ...AUS.plan.filter(row=>!row.gate)
+] : lineup.map(row => season && row.gate==='2'
+  ? AUS.gateOptions.find(opt=>opt.gate==='2' && opt.livery==='ba') : row);
+const { park, gates } = AUS.computePark(window.FLEET, window.Aircraft, plan);
+AUS.park = park; AUS.gates = gates;
+// A single-use worker owns only CPU data. Failures use the same generators locally.
+function prepareOffThread(url, payload) {
+  return new Promise(resolve => {
+    let worker, timer;
+    function finish(value) {
+      clearTimeout(timer);
+      worker?.terminate();
+      resolve(value);
+    }
+    try {
+      worker = new Worker(url);
+      worker.onerror = worker.onmessageerror = () => finish(null);
+      worker.onmessage = ({ data }) => {
+        if (data.error) console.warn('Worker unavailable', data.error);
+        finish(data.error ? null : data);
+      };
+      timer = setTimeout(() => finish(null), 4000);
+      worker.postMessage(payload);
+    } catch { finish(null); }
+  });
+}
+
+const threaded = opening && !lite && window.Worker && location.protocol !== 'file:';
+// Send bridge paths rather than the aircraft and renderer object graph.
+function prepareTerminal() {
+  if (!threaded || !AUS.terminalWorker || !window.OffscreenCanvas || Q.get('geometry') === 'main') return null;
+  const { url, scripts } = AUS.terminalWorker;
+  return prepareOffThread(url, {
+    scripts, lean: LOOK.lean === true,
+    gates: gates.map(({ ref, bridge }) => ({
+      ref, bridge: bridge && { gateEnd: bridge.gateEnd, doorEnd: bridge.doorEnd, path: bridge.path }
+    }))
+  });
+}
+
+// Never wait on an optional download. Validate the entire decompressed record
+// stream before exposing it to the builder, including when served from cache.
+let coverage, preparingGround = false;
+async function prepareCoverage() {
+  if (!opening || lite || !AUS.coverage || Q.get('coverage') === '0' || !window.DecompressionStream) return;
+  try {
+    const { url, length, hash } = AUS.coverage;
+    const response = await fetch(url);
+    if (!response.ok || preparingGround) return;
+    const data = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    if (data.byteLength !== length) return;
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+    if (!preparingGround && Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') === hash)
+      coverage = new Uint8Array(data);
+  } catch { /* Original rasterization is always available. */ }
+}
+
+let terminalJob, arrivalLabel;
+
+// Reuse the paint for aircraft that share a model and livery.
+const paintCache = new WeakMap();
+const fleet = new THREE.Group();
+fleet.name = 'aircraft';
+scene.add(fleet);
+const route = AUS.trafficRoute(AUS.field,snapshot?.north), movers = [], aircraft = [];   // aircraft: what the interface can point at
+const ops = AUS.operations(route);
+if (demo) for (const p of park) if (p.gate) {
+  p.flight=ops.flight(p);
+  // One example in Explore only. Live aircraft always need a matching tail.
+  if (!specials && p.gate==='15' && p.livery==='southwest' && p.type==='b738') p.special='new-mexico';
+}
+// IDs belong to a single flight leg. Gate numbers are only lookup aliases.
+for (const p of park) if (p.flight && !p.flight.uid) p.flight.uid='record-'+p.gate;
+// Picking, camera follow and traffic all retain the same group when the
+// full livery replaces the first mesh. Retired groups leave this queue.
+const upgrades = new Map();
+let runningModels = false;
+function airframe(p, retractable) {
+  const build = () => window.Aircraft.build(THREE,p.spec,p.special || p.livery,{
+    detail: software ? 0.25 : lite ? 0.32 : 0.5, merge: !software, externalLights:!!runLights, retractable, software, paintCache
+  });
+  if (!opening || runningModels) return build();
+  // Replace only the preview mesh. Gear and cabin assemblies attach
+  // to the stable outer group and must survive the model upgrade.
+  const group=new THREE.Group(), preview=opening.aircraft(p);
+  group.add(preview);
+  const dims={length:p.spec.length,span:2*Math.max(...p.spec.wing.stations.map(s=>s.z)),
+    ground:p.spec.ground,nose:p.spec.origin};
+  let detail, gear=true;
+  upgrades.set(group,()=>{
+    detail=build();
+    detail.setGear(gear);
+    Object.assign(dims,detail.dims);
+    releaseGroup(preview);
+    group.add(detail.group);
+    ui?.refine(group);
+  });
+  return {group,dims,steerNose(angle){detail?.steerNose(angle);},setGear(down){gear=down; detail?.setGear(down);},
+    setCowl(visible){refineAircraft(group); detail?.setCowl(visible);},spin(dt){detail?.spin(dt);}};
+}
+function refineAircraft(group) {
+  const upgrade=upgrades.get(group);
+  if(!upgrade) return;
+  upgrades.delete(group);
+  upgrade();
+}
+function makeParked(p) {
+  const a=airframe(p,!!p.gate);
+  a.group.position.set(...p.pos);
+  a.group.rotation.y = p.rotY;
+  return { ...a, type: p.type, spec: p.spec, livery: p.livery, special:p.special, parked: p };
+}
+if (WITH_AIRCRAFT) {
+  for (const p of park) {
+    const plane = makeParked(p);
+    fleet.add(plane.group);
+    aircraft.push(plane);
+  }
+  if(snapshot?.taxi?.length){
+    for(const movement of AUS.flightBoard.movements(snapshot.taxi,route,ops)){
+      const stand=(movement.arrival||movement.departure).stand;
+      const plane={...makeParked(stand),...movement,parked:null,flight:stand.flight};
+      fleet.add(plane.group); aircraft.push(plane); movers.push(plane);
+    }
+  }
+  if (demo) {
+    // Start partway through real gate routes on stands already left vacant.
+    for (const [gate,event,offset] of openingTraffic) {
+      const row=(specials ? specialRows : AUS.gateOptions).find(r=>r.gate===gate);
+      const [p]=AUS.computePark(window.FLEET,window.Aircraft,[row]).park;
+      const incoming=event!=='takeoff';
+      const path=incoming ? ops.arrival(p) : AUS.departures.route(p,route);
+      if (!path || !ops.available(path,path.events[event]+offset,movers)) continue;
+      const plane=makeParked(p);
+      plane.flight=ops.flight(p,incoming);
+      plane.parked=null;
+      plane[incoming?'arrival':'departure']={path,t:path.events[event]+offset,stand:p};
+      fleet.add(plane.group); aircraft.push(plane); movers.push(plane);
+    }
+  }
+}
+function positionTraffic(dt) {
+  for (const plane of movers) {
+    const { group, spec } = plane;
+    const pose = plane.departure ? advanceDeparture(plane,dt) : advanceArrival(plane,dt);
+    const previous=plane.pose;
+    plane.pose = pose;
+    plane.doing = pose.phase;
+    // Local +X points out of the nose. Rotate around the main tyres at touchdown.
+    const pivot = spec.gear.at(-1).s - spec.origin;
+    const stroke=pose.stroke||0, tyre=spec.gear.at(-1).r;
+    const y = pose.height + tyre - (spec.ground+tyre+stroke)*Math.cos(pose.pitch) + pivot*Math.sin(pose.pitch);
+    group.position.set(pose.x, y, pose.z);
+    group.rotation.set(0, pose.yaw, pose.pitch, 'YXZ');
+    plane.rig ??= window.Aircraft.gearRig(THREE,plane,software);
+    const travel=pose.speed*dt*(pose.roll??1)*(pose.tug?-1:1);
+    const yawStep=previous ? pose.yaw-previous.yaw : 0;
+    const steer=pose.tug ? plane.towAngle||0 :
+      window.Aircraft.taxiSteer(plane,yawStep,pose.height?0:travel,dt);
+    plane.rig?.update(pose.extension??1,travel,steer,stroke,pose.pitch,pose.pitch<0.004);
+    plane.spin(dt * (pose.engine ?? 1));
+    const reverse = window.Aircraft.reversers;
+    reverse.update(THREE,plane,reverse.deployment(pose,pose.t-plane.arrival?.path.events.touchdown));
+  }
+}
+positionTraffic(0);
+// Reported aircraft belong to the live roster, outside the simulation queue.
+// Ignore parked stands so their own service equipment can still circulate.
+const roadAircraft = live ? aircraft : movers;
+AUS.aircraftNear = (x,z,r) => roadAircraft.some(m => {
+  if(!m.pose || m.pose.height>=2 || m.flight?.gate || m.group.visible===false) return false;
+  const dx=m.pose.x-x, dz=m.pose.z-z, limit=r+Math.max(m.spec.length,m.dims.span)*0.5;
+  return dx*dx+dz*dz < limit*limit;
+});
+
+/* build the pieces, each in its own group; one failing does not stop the rest */
+const steadied = new WeakSet(), status = {}, updaters = new Map(), groups = { aircraft: fleet };
+// Prioritize the building in view before refining the parked aircraft.
+async function buildAirport(terminalOnly = false) {
+  if (!terminalOnly) AUS.fleet = lite ? null : AUS.makeFleet(THREE);
+  // The visible ramp gets first use of the paint worker. Peripheral layers
+  // can finish after the turn on a slow device without extending the flight.
+  const foreground = ['terminal','bridges','markings','ground'];
+  const order = opening && approach?.map
+    ? [...foreground, ...buildOrder.filter(name => !foreground.includes(name))]
+    : buildOrder;
+  for (const name of terminalOnly ? ['terminal'] : order) {
+    if (name === 'terminal' && status[name]) continue;
+    const piece = AUS.pieces[name], reason = skipReason(name);
+    if (reason) { status[name] = reason; continue; }
+    if (later(name)) {
+      if(!status[name]) status[name]='loading';
+      unfinished.push(()=>name==='horizon' && landscapeJob ? landscapeJob : buildLayer(name,piece,true));
+      continue;
+    }
+    await progress(name);
+    if (stopped()) return;
+    await buildLayer(name,piece,!!opening);
+    if (opening && status[name]==='ok') {
+      opening.replace(name);
+      // Begin route tiles in spare frames during peripheral layer assembly.
+      // Keep this work off the opening camera turn.
+      if(!approach && deferHorizon && !landscapeJob && name==='context'){
+        landscapeJob=buildLayer('horizon',AUS.pieces.horizon,true);
+      }
+      performance.mark('arrival-layer-'+name);
+      if (approach?.map && status.ground === 'ok' && approach.map.started &&
+          name !== 'ground' && name !== 'landside') {
+        scene.getObjectByName('floor').visible = true;
+        showFinalTurn(approach);
+        await approach.finished;
+        if (stopped()) return;
+        await nextPaint();
+      }
+      if (arrivalLabel) {
+        const label = {terminal:'Connecting gates',bridges:'Painting the airfield',markings:'Building the ramp',airside:'Finishing the grounds'};
+        if (label[name]) arrivalLabel.textContent = label[name];
+      }
+      renderer.shadowMap.needsUpdate=true;
+      requestDraw();
+    }
+  }
+  if (!terminalOnly) finishAirport();
+}
+if (!opening) await buildAirport();
+/* The flat layers are pulled toward the camera so paint wins over pavement. The logarithmic buffer ignored that; an
+   ordinary one applies it, and at a distance the slope part is enough to pull a parking lot over its cars. Keep the
+   constant part, which orders the layers, and most of the slope part off. */
+function steadyLayers(group) {
+  group.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.polygonOffset && !steadied.has(m)) { steadied.add(m); m.polygonOffsetFactor *= 0.08; } });
+}
+// Upload shared maps once, yielding between batches. Keep the original
+// materials, mipmaps and filtering. Geometry remains grouped by material.
+async function prepareMaps(group) {
+  const maps = new Set();
+  group.traverse(obj => {
+    if (!obj.material) return;
+    for (const mat of [].concat(obj.material)) {
+      for (const value of Object.values(mat)) if (value?.isTexture) maps.add(value);
+    }
+  });
+  let bytes = 0, start = performance.now();
+  for (const map of maps) {
+    if (stopped()) return;
+    renderer.initTexture(map);
+    bytes += map.image.width * map.image.height * 4;
+    if (bytes >= 4194304 || performance.now() - start > 5) {
+      await nextPaint();
+      start = performance.now();
+      bytes = 0;
+    }
+  }
+  performance.mark('arrival-maps');
+}
+async function buildLayer(name,piece,deferred) {
+  const group = new THREE.Group();
+  group.name = name;
+  if (!deferred) scene.add(group);
+  groups[name] = group;
+  try {
+    const ctx = { THREE, scene, software, lite, group, cityTraffic: !skipReason('horizon'), data: D, field: AUS.field, kit, park, gates, sun: SUN.clone() };
+    if (lite && name === 'ground') { AUS.buildLightGround(ctx); if (!software) AUS.buildLightDistance(ctx); }
+    else if (software && name !== 'terminal' && name !== 'bridges') AUS.buildSoftwareField(ctx, name);
+    else {
+      if (name === 'horizon') {
+        if(deferred && deferHorizon){
+          ctx.focusLandscape=focusLandscape;
+          ctx.publishTiles=()=>{
+            if(!group.parent) scene.add(group);
+            requestDraw();
+          };
+        }
+        ctx.progress = async fraction => {
+          if (!deferred) loadTo((stepsDone - weight(name) * (1 - fraction)) / totalSteps);
+          await nextPaint();
+          return !stopped();
+        };
+      }
+      if (opening) ctx.yieldFrame = nextPaint;
+      if (painting?.has(name)) {
+        ctx.paint = await painting.get(name)(nextPaint);
+        painting.delete(name);
+        if (ctx.paint) performance.mark('aus-painted-' + name);
+      }
+      if (name === 'terminal' && terminalJob) {
+        ctx.prepared = await terminalJob;
+        terminalJob = null;
+        if (ctx.prepared) performance.mark('aus-terminal-worker');
+      }
+      if (name === 'ground') {
+        preparingGround = true;
+        if (coverage) {
+          ctx.coverage = coverage;
+          coverage = null;
+          performance.mark('aus-coverage');
+        }
+        if (AUS.recordCoverage) ctx.recordCoverage = AUS.recordCoverage;
+      }
+      const out = await piece.build(ctx);
+      if (out?.update) updaters.set(name, out.update);
+    }
+    if (name === 'airside') AUS.trainer.build(ctx);
+    if (LOOK.lean) steadyLayers(group);
+    if (deferred && !stopped()) {
+      if (approach && (name === 'terminal' || (approach.map && ['ground','markings','bridges','runway'].includes(name)))) {
+        await Promise.all([renderer.compileAsync(group, camera, scene), prepareMaps(group)]);
+        performance.mark('arrival-shaders');
+      } else if (opening && renderer.extensions.has('KHR_parallel_shader_compile')) {
+        await renderer.compileAsync(group,camera,scene);
+      }
+      if(!group.parent) scene.add(group);
+    }
+    status[name] = 'ok';
+  } catch (e) {
+    status[name] = 'error: ' + (e && e.message ? e.message : e);
+    console.error('piece ' + name + ' failed', e);
+  }
+}
+function finishAirport() {
+  if (AUS.fleet?.ready && AUS.fleet.count) {
+    const cars=groups.cars=new THREE.Group();
+    scene.add(cars); AUS.fleet.finish(cars);
+  }
+  const el = document.getElementById('parts');
+  for (const name of ['aircraft', ...ORDER]) {
+    const b = document.createElement('button'), st = name === 'aircraft' ? 'ok' : status[name];
+    b.textContent = (AUS.pieces[name] && AUS.pieces[name].label) || name;
+    if (st === 'loading') b.disabled=true;
+    else if (st === 'not built' || st === 'skipped') b.className = 'todo';
+    else if (st !== 'ok') { b.className = 'err'; b.title = st; }
+    else b.addEventListener('click', () => {
+      groups[name].visible = !groups[name].visible;
+      b.classList.toggle('off', !groups[name].visible);
+      renderer.shadowMap.needsUpdate = true;
+      requestDraw();
+    });
+    el.appendChild(b);
+  }
+}
+
+/* views */
+const initialPose = opening?.handoff(scene);
+renderer.shadowMap.needsUpdate = true;
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 2;
+controls.maxDistance = 12000;   // the whole-field and tower views stand several kilometers from what they look at
+controls.maxPolarAngle = Math.PI / 2 - 0.01;
+controls.screenSpacePanning = false;   // right-drag slides along the ground rather than up into the sky
+const VIEWS = {
+  trainer: AUS.trainer.view,
+  home: { pos: [174, 372, 611], at: [-326, 1, -14], fov: 30 },   // the opening view: the whole terminal from the southeast
+  homeTall: { pos: [420, 210, 250], at: [-430, 0, -10], fov: 40 },   // the same on a tall screen: west along the gates, into the evening sun
+  overview: { pos: [330, 210, 330], at: [60, 0, -50], fov: 30 },
+  apron: { pos: [120, 46, 118], at: [-45, 0, -22], fov: 30 },
+  gate: { pos: [-22, 9, 86], at: [-58, 4, 16], fov: 30 },
+  ramp: { pos: [64, 1.8, 26], at: [-30, 5, -34], fov: 38 },
+  taxi: { pos: [318, 12, -40], at: [372, 2, -150], fov: 30 },
+  runway: { pos: [446, 26, -402], at: [440, 0, -150], fov: 30 },
+  top: { pos: [150, 720, -70], at: [150, 0, -78], fov: 30 },
+  bridge: { pos: [-28, 7, 44], at: [-48, 4, 6], fov: 30 },
+  north: { pos: [-60, 60, -230], at: [-60, 0, -70], fov: 30 },
+  low: { pos: [150, 5, 150], at: [0, 6, -20], fov: 30 },
+  // phase 2: across the field
+  field: { pos: [1080, 1170, 2540], at: [-150, 0, 700], fov: 34 },
+  west: { pos: [-560, 70, 300], at: [-620, 0, 10], fov: 30 },
+  curb: { pos: [-324, 38, -124], at: [-417, 5, -75], fov: 36 },
+  landside: { pos: [-260, 150, 360], at: [-480, 0, -280], fov: 30 },
+  tower: { pos: [-170, 55, 830], at: [-318, 40, 642], fov: 30 },
+  cargo: { pos: [-480, 150, -1230], at: [-840, 0, -1600], fov: 30 },
+  ga: { pos: [430, 95, 2260], at: [60, 0, 1950], fov: 30 },
+  west18: { pos: [-1610, 28, -1580], at: [-1590, 0, -900], fov: 30 },
+  outward: { pos: [-318, 74, 642], at: [-1200, 10, -2600], fov: 40 },
+  // The places pictured on the homepage. The homepage's own flight ends at exactly these views.
+  'see-field': { pos: [420, 430, 900], at: [-420, 0, -20], fov: 40 },
+  'see-tower': { pos: [-318, 74, 642], at: [-520, -6, -140], fov: 40 },
+  'see-east': { pos: [120, 46, 118], at: [-45, 0, -22], fov: 32 },
+  'see-ramp': { pos: [-300, 3.6, 104], at: [-420, 8, 50], fov: 42 },
+};
+if (!skipReason('horizon')) {
+  VIEWS.highway = AUS.cityRoads.view;
+  for(const place of AUS.region.places) VIEWS[place.id]=place.view;
+  VIEWS.downtown = AUS.downtown.view;
+  VIEWS.stadium = AUS.campus.view;
+  VIEWS.uttower = AUS.campus.tower;
+}
+if (LOOK.home) Object.assign(VIEWS.home, LOOK.home);
+let mode = null, flight = null, ortho = null;
+/* Camera moves: an eased glide from here to there, lifted into an arc when the straight line would skim the
+   ground. Any drag takes over at once. v is { pos, at, fov }. */
+// No running animation loop when the view is still. OrbitControls emits change
+// while its damping settles. All other camera paths explicitly request a frame.
+let pending = 0, running = false, rotateHome = false, trafficTimer = 0, sharpenTimer = 0;
+const traffic = {
+  vehicles: !software && Q.get('vehicles') !== '0',
+  playing: !STILL && (!software || operations) && !Q.has('dev') && Q.get('traffic') !== '0',
+  toggle() {
+    this.playing = !this.playing;
+    if (!this.playing) renderer.shadowMap.needsUpdate = true;
+    last = performance.now();
+    requestDraw();
+  },
+
+  auto: Q.get("auto")!=="0",
+  clearance(gate) {
+    for (let retries=0;retries<80 && this.queued(gate);retries++) {
+      const job=queue.find(j=>j.manual && j.gate===gate);
+      advanceClock(Math.max(0.01,job.due-clock));
+    }
+    if (!this.playing) this.toggle();
+    renderer.shadowMap.needsUpdate=true;
+    requestDraw();
+  },
+  queued(gate) { return queue.some(job=>job.manual && job.gate===gate); },
+  plannedRoute(gate) {
+    const job=queue.find(j=>!j.arrival && j.gate===gate);
+    const stand=park.find(p=>p.gate===gate);
+    if(job && stand && stand.flight?.registration===job.flight?.registration)
+      return job.path ||= AUS.departures.route(stand,route);
+  },
+  get active() { return outbound; },
+  get next() { return queue[0]; },
+  get clock() { return clock; },
+  depart(gate) {
+    if (!demo || !park.some(p=>p.gate===gate)) return;
+    queue = queue.filter(job=>job.gate!==gate);
+    queue.unshift({gate,due:clock,manual:true});
+    if (!this.playing) this.toggle();
+    dispatch();
+    requestDraw();
+  },
+  jump() {
+    if (!queue.length || outbound) return;
+    advanceClock(Math.max(0,queue[0].due-clock));
+    if (!this.playing) this.toggle();
+    dispatch();
+    requestDraw();
+  },
+  skip(plane=outbound) {
+    const d=plane?.departure || plane?.arrival;
+    if (!d) return;
+    const e=d.path.events;
+    const times=plane.arrival ? [e.landing,e.taxi,e.dock+0.2] : [e.clear+2,e.taxi+3,e.takeoff,e.takeoff+21];
+    this.seek((times.find(t=>t>d.t+0.25) ?? d.path.duration)-d.t);
+  },
+  seek(seconds) {
+    if (!this.playing) this.toggle();
+    advanceClock(seconds);
+    last=performance.now();
+    renderer.shadowMap.needsUpdate=true;
+    requestDraw();
+  },
+  // Advance the shared clock, never rewind or teleport a single plane.
+  replay(key) {
+    const find = () => movers.map(plane=>{
+      const d=plane.arrival || plane.departure;
+      return {plane,dt:d.path.events[key]-d.t};
+    }).filter(a=>a.dt>=-2).sort((a,b)=>a.dt-b.dt)[0];
+    let target=find();
+    // There may be no incoming flight yet. Advance only to the next event.
+    for (let n=0;!target && n<60;n++) {
+      const times=movers.map(m=>{ const d=m.arrival||m.departure; return d.path.duration-d.t; });
+      for (const job of queue) if (this.auto || job.manual || job.arrival) times.push(job.due-clock);
+      if (!times.length) break;
+      advanceClock(Math.max(0.01,Math.min(...times)));
+      target=find();
+    }
+    if (!target) { requestDraw(); return; }
+    this.seek(Math.max(0,target.dt));
+    return target.plane;
+  }
+};
+function turnBy(a) { requestDraw(); controls.dispatchEvent({ type: 'start' }); const o = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), a); camera.position.copy(controls.target).add(o); }
+function tiltBy(a) {   // toward the horizon (a > 0) or toward straight down, within what the view allows
+  requestDraw(); controls.dispatchEvent({ type: 'start' });
+  const o = camera.position.clone().sub(controls.target), r = o.length(), az = Math.atan2(o.x, o.z);
+  const p = THREE.MathUtils.clamp(Math.acos(THREE.MathUtils.clamp(o.y / r, -1, 1)) + a, 0.14, controls.maxPolarAngle);
+  camera.position.set(controls.target.x + Math.sin(p) * Math.sin(az) * r, controls.target.y + Math.cos(p) * r, controls.target.z + Math.sin(p) * Math.cos(az) * r);
+}
+const PACE = { busy: 60, drift: 30, traffic: 20, far: 15, rest: 10, restAfter: 60000 };
+let carriedAt = -1e9;   // when the camera was last carried along with an aircraft (carry)
+const input = { held: false, busyUntil: 0, last: performance.now() };
+{
+  const touched = (busyFor) => { const t = performance.now(); input.last = t; if (busyFor) input.busyUntil = Math.max(input.busyUntil, t + busyFor); };
+  window.addEventListener('pointerdown', () => { input.held = true; touched(0); }, { capture: true, passive: true });
+  window.addEventListener('pointermove', () => touched(input.held ? 1200 : 0), { capture: true, passive: true });
+  for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => { input.held = false; touched(1200); }, { capture: true, passive: true });   // 1.2 s: the camera's damping coasting to a stop
+  for (const ev of ['wheel', 'keydown']) window.addEventListener(ev, () => touched(0), { capture: true, passive: true });
+  window.addEventListener('blur', () => { input.held = false; });
+}
+function pace(now) {
+  if (cockpit?.on) return cockpit.moving || input.held || now < input.busyUntil ? 'busy' : now - input.last > PACE.restAfter ? 'rest' : 'traffic';
+  if (walk?.on) return walk.moving || input.held || now < input.busyUntil ? 'busy' : now - input.last > PACE.restAfter ? 'rest' : 'traffic';
+  const easing = Math.abs(zoom.log) > 1e-4 || Math.abs(inset.r - inset.right) > 0.5 || Math.abs(inset.b - inset.bottom) > 0.5;
+  if (approach || intro || flight || easing || input.held || now < input.busyUntil || (controls.autoRotate && controls.autoRotateSpeed > 0.5)) return 'busy';
+  if (now - input.last > PACE.restAfter || (!document.hasFocus() && now - input.last > 3000)) return 'rest';
+  if (controls.autoRotate || now - carriedAt < 400) return 'drift';
+  return camera.position.distanceTo(controls.target) > 900 ? 'far' : 'traffic';
+}
+
+function follow(delta) {
+  carriedAt = performance.now();
+  if (cockpit?.on) { tracking = true; return; }   // the seat is carried by the aircraft itself
+  if (flight) {
+    flight.p1.add(delta); flight.a1.add(delta);
+  } else {
+    camera.position.add(delta); controls.target.add(delta);
+    tracking = true;
+  }
+}
+// Build the scene under the splash, but don't animate an invisible airport.
+const covered=()=>window.frameElement?.id==='viewer' && window.frameElement.inert;
+window.addEventListener('aus-enter',()=>{
+  postpone();
+  // Reveal the buffered frame before the first animated redraw.
+  requestAnimationFrame(()=>requestAnimationFrame(resume));
+},{once:true});
+function drawMilestone() {
+  // Hidden viewers don't run a render loop. Submit the new geometry, textures
+  // and shadows now so Explore doesn't have to upload the scene on its first frame.
+  if (covered()) frame();
+  else requestDraw();
+}
+function requestDraw() {
+  if (running && !covered() && !stopped() && !pending && !document.hidden) pending = requestAnimationFrame(() => frame());
+}
+function resume() {
+  if (document.hidden) {
+    clearTimeout(trafficTimer);
+    clearTimeout(sharpenTimer);
+    cancelAnimationFrame(pending);
+    pending = 0;
+  } else {
+    last = performance.now();
+    requestDraw();
+  }
+}
+// Following an aircraft also fires a change. Keep that at the follow rate.
+let tracking = false;
+controls.addEventListener('change', () => { if (!tracking) requestDraw(); });
+function setRotateHome(enabled) {
+  rotateHome = enabled;
+  if (mode === 'home' || mode === 'homeTall') {
+    if (controls.autoRotateSpeed === 0.25) controls.autoRotate = rotateHome;
+  }
+  requestDraw();
+}
+function fly(v, opts = {}) {
+  if (cockpit?.on) return;
+  requestDraw();
+  if (STILL) opts = { ...opts, snap: true };
+  const P = new THREE.Vector3(...v.pos), A = new THREE.Vector3(...v.at), fov = v.fov || 30;
+  if (fov !== camera.fov) { camera.fov = fov; applyView(); }
+  if (opts.snap) { flight = null; camera.position.copy(P); controls.target.copy(A); camera.lookAt(A); return; }
+  const d = camera.position.distanceTo(P) + 0.5 * controls.target.distanceTo(A);
+  flight = { p0: camera.position.clone(), a0: controls.target.clone(), p1: P, a1: A, t: 0,
+    startFov: camera.fov, endFov: fov,
+    dur: THREE.MathUtils.clamp(0.9 + d / 2400, 1.1, 2.8),
+    lift: Math.max(0, Math.min(d * 0.12, 320) - 0.5 * Math.min(camera.position.y, P.y)) };
+}
+function show(name, snap) {
+  const v = VIEWS[name] || VIEWS.home;
+  mode = VIEWS[name] ? name : 'home';
+  fly(v, { snap });
+  document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.view === mode));
+}
+/* home: the opening view, drifting slowly round the terminal until someone takes the controls */
+const homeName = () => (window.innerWidth / window.innerHeight < 0.8 ? 'homeTall' : 'home');
+function home(opts = {}) {
+  // Keep both ends of the terminal in frame on narrower laptop screens.
+  VIEWS.home.fov = THREE.MathUtils.radToDeg(2*Math.atan(0.50 / Math.max(1.04, Math.min(1.9, innerWidth/innerHeight))));
+  show(homeName(), opts.snap); controls.autoRotate = rotateHome; controls.autoRotateSpeed = 0.25; }
+controls.addEventListener('start', () => { flight = null; controls.autoRotate = false; });
+/* Zoom. OrbitControls in this version moves one fixed step per wheel event, however far the wheel turned, which
+   makes backing out of a close view slow with a mouse and jumpy on a trackpad. This replaces it for the wheel and
+   the trackpad: the step follows how far you scrolled, glides to a stop, zooms in toward the point under the
+   pointer and backs out from what you are looking at. Two fingers on a touch screen have their own code below. */
+let ui = null;
+const zoom = { log: 0, point: null, last: 0 };
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), zoomRay = new THREE.Raycaster(), zoomNdc = new THREE.Vector2();
+function groundPoint(x, y) {
+  const r = canvas.getBoundingClientRect();
+  zoomNdc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  camera.updateMatrixWorld();
+  zoomRay.setFromCamera(zoomNdc, camera);
+  if (deck !== null) return zoomRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -deck - 0.6), new THREE.Vector3());
+  const found = surface?.hit(zoomRay.ray.origin, zoomRay.ray.direction);
+  const p = found ? new THREE.Vector3(found.x, found.y, found.z) : zoomRay.ray.intersectPlane(groundPlane, new THREE.Vector3());
+  return p && p.distanceTo(camera.position) < 15000 ? p : null;
+}
+/* Roofs and walls, read from the finished scene (surface.js). A view often turns about a point inside a building.
+   Before zooming in, move that point out along the line of sight to the roof or wall in front of it. The picture stays
+   the same, and the camera stops at the surface. Coming off a roof, the point goes back down to the ground. */
+let surface = null, lastY = 0, deck = null;   // deck: the height of an open cabin's floor, while one is open
+function pivotOnSurface() {
+  // While following, the aircraft is the pivot. The ground behind it can be kilometres away.
+  if (!surface || deck !== null || ui?.selected?.motion) return;
+  const line = controls.target.clone().sub(camera.position), d = line.length(), found = surface.hit(camera.position, line.divideScalar(d));
+  if (!found) return;
+  const t = Math.hypot(found.x - camera.position.x, found.y - camera.position.y, found.z - camera.position.z);
+  if (t < 15000 && (t < d - 0.5 || controls.target.y > 8 && t > d + 0.5)) controls.target.copy(camera.position).addScaledVector(line, Math.max(t, controls.minDistance));
+}
+/* Two fingers. The spot of ground between them stays between them: spreading zooms in on it and moving both slides
+   it. OrbitControls zooms toward the middle of the screen instead, so what you pinched slid away. Its one-finger
+   drag stays. Fingers move faster than frames are drawn, so each frame takes the latest position once. */
+let pinch = null;
+controls.touches.TWO = null;
+const fingersOn = (e) => [...e.touches].filter((t) => t.target === canvas || t.target.closest?.('.ui-labels'));
+const between = ([a, b]) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, gap: Math.max(24, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) });
+function pinchTouch(e) {
+  const on = fingersOn(e);
+  if (on.length !== 2 || intro || ortho || walk?.on) { if (pinch) endPinch(); return; }
+  if (e.cancelable) e.preventDefault();   // or Safari zooms the page as well
+  const now = performance.now(), at = between(on);
+  if (!pinch || e.type === 'touchstart') {
+    controls.dispatchEvent({ type: 'start' });
+    controls.enableDamping = false; controls.update(); controls.enableDamping = true;   // drop what is left of a one-finger turn
+    zoom.log = 0;
+    pivotOnSurface();
+    // An aircraft the camera is following moves under the fingers, so zoom on it.
+    pinch = { ...at, was: at, point: ui?.selected?.motion || now - carriedAt < 400 ? null : groundPoint(at.x, at.y), rate: 0, t: now };
+  } else {
+    const dt = Math.max(1, now - pinch.t);
+    pinch.rate = 0.6 * pinch.rate + 0.4 * Math.log(pinch.gap / at.gap) / dt;
+    Object.assign(pinch, at, { t: now });
+  }
+  requestDraw();
+}
+function endPinch() {
+  applyPinch();
+  // A pinch let go in motion glides to a stop.
+  if (performance.now() - pinch.t < 60) { zoom.log = THREE.MathUtils.clamp(pinch.rate * 90, -0.25, 0.25); zoom.point = pinch.point; }
+  pinch = null;
+  requestDraw();
+}
+for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(type, pinchTouch, { capture: true, passive: false });
+function applyPinch() {
+  if (!pinch || pinch.x === pinch.was.x && pinch.y === pinch.was.y && pinch.gap === pinch.was.gap) return;
+  const { was, point, x, y, gap } = pinch;
+  pinch.was = { x, y, gap };
+  scaleAbout(point || controls.target.clone(), was.gap / gap);
+  if (!point) return;
+  // Slide along the ground until the spot is back between the fingers. Near the horizon a pixel is hundreds of
+  // meters, so one frame moves no further than half the viewing distance.
+  const r = canvas.getBoundingClientRect();
+  camera.lookAt(controls.target); camera.updateMatrixWorld();
+  zoomNdc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  zoomRay.setFromCamera(zoomNdc, camera);
+  const { origin: o, direction: v } = zoomRay.ray, k = (point.y - o.y) / v.y;
+  if (!(k > 0) || Math.abs(v.y) < 0.02) return;
+  const slide = new THREE.Vector3(point.x - o.x - v.x * k, 0, point.z - o.z - v.z * k).clampLength(0, 0.5 * camera.position.distanceTo(controls.target));
+  camera.position.add(slide); controls.target.add(slide);
+}
+function zoomBy(amount, point) {   // amount: the log of the distance factor, so -0.7 is about twice as close
+  if (intro || ortho) return;
+  requestDraw();
+  if (performance.now() - zoom.last > 300) controls.dispatchEvent({ type: 'start' });   // stops flights and drift
+  if (amount < 0) pivotOnSurface();
+  zoom.last = performance.now();
+  zoom.log += amount;
+  zoom.point = amount < 0 && point && !ui?.selected?.motion ? point : null;
+}
+window.addEventListener('wheel', (e) => {
+  if (e.target !== canvas && !e.target.closest?.('.ui-labels')) return;   // a label sits on the view, so scrolling over it still zooms
+  e.preventDefault(); e.stopImmediatePropagation();   // OrbitControls' own wheel handler never sees it
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+  const gain = e.ctrlKey ? 0.012 : 0.003;   // ctrlKey: a trackpad pinch, which arrives in small steps
+  zoomBy(THREE.MathUtils.clamp(e.deltaY * unit * gain, -0.6, 0.6), groundPoint(e.clientX, e.clientY));
+}, { capture: true, passive: false });
+function applyZoom(dt) {
+  if (Math.abs(zoom.log) < 1e-4) { zoom.log = 0; return; }
+  const step = zoom.log * (1 - Math.exp(-dt * 14));
+  zoom.log -= step;
+  scaleAbout(zoom.point || controls.target.clone(), Math.exp(step));
+}
+function scaleAbout(P, by) {   // by: how much further from P the camera ends up
+  const d = camera.position.distanceTo(controls.target), ty = controls.target.y;
+  const f = THREE.MathUtils.clamp(d * by, controls.minDistance, controls.maxDistance) / d;
+  controls.target.sub(P).multiplyScalar(f).add(P);
+  camera.position.sub(P).multiplyScalar(f).add(P);
+  const dy = controls.target.y - ty;   // keep the pivot at its height, so orbiting stays round what you look at
+  controls.target.y = ty; camera.position.y -= dy;
+  const low = deck === null ? 1.2 : deck + 7;
+  if (camera.position.y < low) camera.position.y = low;
+}
+// Whatever moved it (a pinch, a drag), a camera higher than a roof stays over it.
+function stayAbove() {
+  const roof = surface ? surface.height(camera.position.x, camera.position.z) : 0;
+  if (roof && lastY >= roof && camera.position.y < roof + 1.5) camera.position.y = roof + 1.5;
+}
+/* The terminal keeps its inside to itself: see AUS.keepOut in surface.js. */
+let keepOut = null;
+const wasAt = new THREE.Vector3(), aimedAt = new THREE.Vector3();
+function stayOutside() {
+  if (!keepOut && AUS.terminal?.outline) { keepOut = AUS.keepOut(AUS.terminal.outline); wasAt.copy(camera.position); aimedAt.copy(controls.target); }
+  if (!keepOut) return;
+  const p = keepOut(camera.position, wasAt);
+  if (p !== camera.position) {
+    const dx = p.x - camera.position.x, dy = p.y - camera.position.y, dz = p.z - camera.position.z;
+    camera.position.set(p.x, p.y, p.z);
+    if (aimedAt.distanceToSquared(controls.target) > 1e-6) { controls.target.x += dx; controls.target.z += dz; controls.target.y = Math.max(0, controls.target.y + Math.min(0, dy)); }
+    camera.lookAt(controls.target);
+  }
+  wasAt.copy(camera.position); aimedAt.copy(controls.target);
+}
+
+/* The terminal view: inside the building at eye height (inside/). Nothing of it loads until someone asks. */
+let walk = null, cockpit = null;
+const viewsReady = {};   // each view's scripts load once, the first time someone opens it
+const loadView = (name) => viewsReady[name] ||= canvas.dataset[name].split(' ').reduce((p, src) => p.then(() => new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { viewsReady[name] = null; s.remove(); no(Error('Could not load ' + src)); }; document.head.append(s);
+})), Promise.resolve());
+async function terminalView(gate, clear) {
+  if (walk?.on || cockpit?.on) return;
+  await loadView('inside');
+  for (let i = 0; opening || !(AUS.terminal?.outline && groups.terminal); i++) { if (i > 600)   // pressed early: open as soon as the airport is up
+    throw Error('The terminal was never built'); await new Promise((r) => setTimeout(r, 100)); }
+  await nextPaint();
+  if (!walk) walk = AUS.inside.start({ THREE, scene, camera, renderer, controls, lite, software, still: STILL, coarse: matchMedia('(pointer: coarse)').matches,
+    terminal: groups.terminal, sun, hemi, sunDir: SUN, requestDraw, applyView, aimShadows, planeAt: ui.inside.planeAt, gateInfo: ui.inside.gateInfo, flights: ui.inside.flights,
+    watchBoard: (live || fallback || AUS.live.hosted) ? AUS.live.watchTerminal : null,
+    skyColor: () => scene.fog.color, leave: leaveTerminal, told: () => ui.finder?.draw() });
+  clear?.();
+  if (approach) endApproach('interrupted');
+  flight = null; intro = null; zoom.log = 0;
+  setInset({}, true);
+  walk.enter(gate);
+  ui.finder?.inside(true);
+  layers.opened();
+}
+function leaveTerminal() {
+  walk.leave(); ui.finder?.inside(false); shadowAt.reach = 0; shadowAt.x = 1e9; wasAt.copy(camera.position);
+  ui.returned();
+}
+// The Back button closes these before it leaves the airport.
+const layers = AUS.layers(() => [...(ui?.layers() || []), walk?.on && leaveTerminal, ui?.finder?.sheet, cockpit?.on && leaveCockpit].filter(Boolean));
+/* The cockpit view: a pilot's seat in the selected aircraft, carried along with it (cockpit/). */
+async function cockpitView(it) {
+  if (walk?.on || cockpit?.on) return;
+  await loadView('cockpit');
+  await nextPaint();
+  if (ui.selected !== it) return;   // the visitor moved on while it loaded
+  if (!cockpit) cockpit = AUS.cockpit.start({ THREE, camera, renderer, controls, lite, still: STILL, coarse: matchMedia('(pointer: coarse)').matches, sun, hemi, sunDir: SUN, requestDraw, applyView, aimShadows,
+    selected: () => ui.selected, items: () => ui.items, info: ui.flightInfo, clock: () => new Date(cycle && previewTime !== null ? previewTime : Date.now()).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' }), leave: leaveCockpit });
+  if (approach) endApproach('interrupted');
+  flight = null; intro = null; zoom.log = 0;
+  setInset({}, true);
+  ui.marker(false); cockpit.enter(it);
+  layers.opened();
+}
+function leaveCockpit() {
+  if (!cockpit?.on) return;
+  cockpit.leave(); shadowAt.reach = 0; shadowAt.x = 1e9;
+  ui.marker(true); ui.outside();   // back to the plane if it is still here, or to the wide view
+  wasAt.copy(camera.position); aimedAt.copy(controls.target);
+}
+
+/* Straight to a place pictured on the homepage: airport/?place=tower, or window.ausPlace when the homepage uncovers
+   a viewer it has already built. A finished airport goes there at once. Otherwise the arrival plays first. */
+async function visit(place, flight) {
+  const search = place === 'flight';   // the gates, with the search box open
+  if (search) place = 'east';
+  if (!ui || (place === 'inside' ? software : place !== 'runways' && !Object.hasOwn(VIEWS, 'see-' + place))) return;
+  const arriving = approach && !(approach.map ? approach.map.complete : approach.ready);
+  if (arriving) await approach.finished;
+  else if (approach) endApproach('interrupted');
+  if (place === 'runways') return ui.showRunways();
+  if (place === 'inside') return layers.direct(() => ui.inside.open());
+  controls.autoRotate = false;
+  show('see-' + place, !arriving);
+  if (search && !(flight && await layers.direct(() => ui.openFlight(flight)))) ui.search(flight);
+}
+
+/* The interface can cover part of the screen (the aircraft card). The view is shifted so whatever the camera
+   looks at sits in the middle of what is left, eased so the scene slides rather than jumps. */
+const inset = { right: 0, bottom: 0, r: 0, b: 0 };
+function setInset(v, snap) {
+  inset.right = v.right || 0; inset.bottom = v.bottom || 0;
+  if (snap) { inset.r = inset.right; inset.b = inset.bottom; applyView(); }
+  requestDraw();
+}
+function applyView() {
+  const w = window.innerWidth, h = window.innerHeight, sx = inset.r / 2, sy = inset.b / 2;
+  camera.aspect = w / h;   // shifting the window keeps the field of view, so nothing zooms when the card opens
+  if (Math.abs(sx) > 0.5 || sy > 0.5) camera.setViewOffset(w, h, sx, sy, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+document.getElementById('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.view, false); });
+if (Q.has('pos') && Q.has('at')) {   // ?pos=x,y,z&at=x,y,z for a camera of your own
+  VIEWS.custom = { pos: Q.get('pos').split(',').map(Number), at: Q.get('at').split(',').map(Number), fov: Number(Q.get('fov')) || 30 };
+}
+let resizePending = true;
+function resize() {
+  // Combine resize and resolution changes in the next visible frame.
+  resizePending = true;
+  applyView();
+  requestDraw();
+}
+window.addEventListener('resize', resize);
+resize();
+if (Q.get('view') === 'ortho') {
+  /* straight down with no perspective, framed exactly as ref/aerial.jpg, so a render can be laid over the photo.
+     ?x0=&x1=&z0=&z1= frames a smaller rectangle (meters) for a closer check. */
+  const a = Q.get('ref') === 'field' ? (() => { const f = AUS.aerials.field, nw = AUS.util.fromImage('field', 0, 0), se = AUS.util.fromImage('field', f.w, f.h); return { x0: nw[0], z0: nw[1], x1: se[0], z1: se[1] }; })() : AUS.aerial, x0 = Number(Q.get('x0') ?? a.x0), x1 = Number(Q.get('x1') ?? a.x1), z0 = Number(Q.get('z0') ?? a.z0), z1 = Number(Q.get('z1') ?? a.z1);
+  ortho = new THREE.OrthographicCamera(-(x1 - x0) / 2, (x1 - x0) / 2, (z1 - z0) / 2, -(z1 - z0) / 2, 1, 6000);
+  ortho.position.set((x0 + x1) / 2, 2500, (z0 + z1) / 2);
+  ortho.up.set(0, 0, -1);
+  ortho.lookAt((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  scene.fog.density = 0;
+  document.body.classList.add('bare');
+  aimShadows(new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.max(x1 - x0, z1 - z0) * 0.6);
+  mode = 'ortho';
+} else if (Q.has('view')) show(Q.get('view'), true);
+else home({ snap: true });
+// Interpolate both eye and target. The configured Home pose can differ from
+// the first-view defaults. Never replace an orbit made during handoff.
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+let approach = opening?.approach && !initialPose?.moved && !STILL ? opening.approach : null;
+if (approach) {
+  approach.home = camera.position.clone();
+  approach.endAt = controls.target.clone();
+}
+if (initialPose) {
+  camera.position.copy(initialPose.position);
+  controls.target.copy(initialPose.target);
+  controls.update();
+}
+
+// Use a second canvas for the moving map so construction cannot block its frames.
+// Pointer events still land on the interactive viewer beneath it.
+function startMapFlight(a) {
+  if (!threaded || !AUS.approachWorker || !canvas.transferControlToOffscreen ||
+      !window.OffscreenCanvas || Q.get('arrival') === 'simple') return;
+  const overlay = document.createElement('canvas');
+  overlay.id = 'approach-map';
+  overlay.setAttribute('aria-hidden','true');
+  const route = {};
+  for (const key of ['from','at','home','endAt']) route[key] = a[key].toArray();
+  const meshes = [];
+  const parked = aircraft.filter(plane => plane.parked).map(plane => plane.group);
+  for (const root of [...Object.values(a.layers), ...parked]) {
+    root.updateMatrixWorld(true);
+    root.traverseVisible(m => {
+      const g = m.geometry;
+      if (!m.isMesh || !g?.attributes.position || !m.material.color) return;
+      meshes.push({xyz:g.attributes.position.array, normals:g.attributes.normal?.array,
+        index:g.index?.array, transform:m.matrixWorld.toArray(), rgb:m.material.color.toArray()});
+    });
+  }
+  const worker = new Worker(AUS.approachWorker);
+  let started = false;
+  const stop = () => {
+    clearTimeout(timer);
+    worker.terminate();
+    overlay.remove();
+    window.removeEventListener('aus-enter', start);
+    window.removeEventListener('resize', interrupt);
+  };
+  const fallback = () => {
+    if (approach !== a || !a.map) return;
+    if (started || a.map.complete) endApproach('interrupted');
+    else {
+      stop();
+      a.map = null;
+      requestDraw();
+    }
+  };
+  // Monitor worker liveness rather than cancelling a slow but healthy build.
+  let timer = setTimeout(fallback, 5000);
+  function start() {
+    if (approach !== a || !a.map?.prepared || !a.map.lit || covered() || started) return;
+    started = true;
+    a.map.started = performance.now();
+    document.body.append(overlay);
+    performance.mark('arrival-motion');
+    worker.postMessage('start');
+    timer = setTimeout(fallback, 4000);
+  }
+  a.map = { stop, start, overlay, worker, progress:0 };
+  worker.onerror = fallback;
+  worker.onmessage = ({data}) => {
+    if (approach !== a || !a.map) return;
+    if (data.type === 'failed') return fallback();
+    if (data.type === 'prepared') {
+      a.map.prepared = true;
+      clearTimeout(timer);
+      if (a.map.complete) worker.postMessage('ready');
+      start();
+    } else if (data.type === 'pose') {
+      clearTimeout(timer);
+      timer = setTimeout(fallback, 4000);
+      a.map.progress = data.t;
+    } else if (data.type === 'turn') {
+      clearTimeout(timer);
+      a.map.frames = data.frames.map(time => time - performance.timeOrigin);
+      a.map.progress = data.t;
+      a.turn = true;
+      performance.mark('arrival-turn');
+      requestDraw();
+    }
+  };
+  window.addEventListener('aus-enter', start);
+  window.addEventListener('resize', interrupt);
+  const offscreen = overlay.transferControlToOffscreen();
+  const solar=followTime ? AUS.solar.position(previewTime??Date.now()) : null;
+  worker.postMessage({canvas:offscreen, meshes, route, solar, fov:camera.fov, width:innerWidth, height:innerHeight},[offscreen]);
+}
+
+function showFinalTurn(a) {
+  // Prime the real renderer at exactly the pose the map will reach.
+  AUS.flyApproach(camera, controls.target, a, 0.90);
+  const reach = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.75, 60, 1800);
+  shadowAt.copy(controls.target);
+  shadowAt.reach = reach;
+  aimShadows(new THREE.Vector3(controls.target.x, 0, controls.target.z), reach);
+  renderer.render(scene, camera);
+  performance.mark('arrival-detail');
+  a.map.complete = true;
+  if (a.map.prepared) a.map.worker.postMessage('ready');
+}
+
+const approachEvents = ['wheel', 'pointerdown', 'keydown'];
+function endApproach(reason) {
+  if (!approach) return;
+  const { card, map } = approach;
+  if (map) {
+    if (reason === 'interrupted' && !approach.turn && !flight) {
+      AUS.flyApproach(camera, controls.target, approach, map.progress);
+    }
+    if (map.frames) window.__debug.approachFrames = map.frames;
+    map.stop();
+  }
+  camera.lookAt(controls.target);
+  requestDraw();
+  document.body.classList.remove('approaching');
+  if (reason === 'interrupted') card.remove();
+  else {
+    card.style.opacity = 0;
+    setTimeout(() => card.remove(), 420);
+  }
+  approach.finish();
+  approach = null;
+  performance.mark('arrival-' + reason);
+  for (const event of approachEvents) window.removeEventListener(event, interrupt, true);
+  controls.removeEventListener('start', interrupt);
+  motionQuery.removeEventListener('change', interrupt);
+}
+function interrupt() {
+  if (!covered()) endApproach('interrupted');
+}
+if (approach) {
+  approach.finished = new Promise(resolve => { approach.finish = resolve; });
+  document.body.classList.add('approaching');
+  const card = approach.card = document.createElement('div');
+  card.id = 'arrival-card';
+  card.innerHTML = '<span>AUS &nbsp; / &nbsp; Austin, Texas</span><b>Barbara Jordan Terminal</b>';
+  document.body.append(card);
+  for (const event of approachEvents) window.addEventListener(event, interrupt, true);
+  controls.addEventListener('start', interrupt);
+  motionQuery.addEventListener('change', interrupt);
+}
+function descend(now) {
+  if (!approach || covered()) return;
+  if (flight || !['home','homeTall'].includes(mode) || motionQuery.matches) return endApproach('interrupted');
+  if (approach.start === undefined) {
+    approach.start = now;
+    approach.frames = 0;
+    performance.mark('arrival-start');
+  }
+  if (approach.map) {
+    if (!approach.turn) return;
+    if (!approach.depart) {
+      approach.depart = approach.last = now;
+      approach.elapsed = 0;
+      approach.interval = 17;
+      approach.duration = 860;
+      approach.map.overlay.style.opacity = '0';
+    }
+  } else if (!approach.ready || ++approach.frames <= 2 || now - approach.start < 220) return;
+  if (approach.depart === undefined) {
+    approach.depart = approach.last = now;
+    approach.elapsed = 0;
+    approach.duration = Math.max(1450, 2050 - (now - approach.start));
+    performance.mark('arrival-motion');
+  }
+  // Bound camera movement after a slow frame without changing image quality.
+  const delta = now - approach.last;
+  approach.last = now;
+  approach.interval = 0.85 * (approach.interval || 17) + 0.15 * Math.min(delta, 50);
+  approach.elapsed += Math.min(delta, Math.min(50, 2 * approach.interval));
+  const t = Math.min(1, approach.elapsed / approach.duration);
+  const k = approach.map ? 1 - 0.10 * (1 - t) ** 2 : t * t * (3 - 2 * t);
+  AUS.flyApproach(camera, controls.target, approach, k);
+  if (approach.map && approach.elapsed < 350) approach.map.worker.postMessage({t:k});
+  if (t === 1) endApproach('settled');
+}
+
+// The longer cinematic intro remains available explicitly for captures.
+let intro = null;
+loadText.textContent = initialPose || veil.classList.contains('exploring') ? 'Finishing the airport' : 'Preparing the first view';
+loadTo(stepsDone / totalSteps);
+if (!lite && !ortho && (!Q.has('view') || Q.has('introAt')) && !Q.has('pick') && (Q.get('intro') === '1' || Q.has('introAt')) && (Q.has('introAt') || !window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+  const v = VIEWS[homeName()], end = new THREE.Vector3(...v.pos), at = new THREE.Vector3(...v.at);
+  intro = { t: Q.has('introAt') ? 5.6 * Number(Q.get('introAt')) : 0, hold: Q.has('introAt'), dur: 5.6, from: end.clone().add(new THREE.Vector3(-160, 1100, 260)), end, at };
+  controls.enabled = false;
+  document.body.classList.add('intro');   // the interface fades in as the camera settles
+}
+
+// Aircraft paint and the kit materials are shared. Release the old meshes
+// and the textures owned by the rebuilt ground layers on a gate change.
+function releaseGroup(group, keepPaint = false) {
+  upgrades.delete(group);
+  group.removeFromParent();
+  const resources = new Set(), shared = new Set(Object.values(kit.mats));
+  if (kit.vehicleAssets) {
+    shared.add(kit.vehicleAssets.paint);
+    for (const v of Object.values(kit.vehicleAssets.paint)) if (v?.isTexture) shared.add(v);
+    for (const geometry of Object.values(kit.vehicleAssets.geos)) shared.add(geometry);
+  }
+  group.traverse(obj => {
+    if (obj.isInstancedMesh) resources.add(obj);
+    if (obj.customDepthMaterial) resources.add(obj.customDepthMaterial);
+    if (obj.geometry && !shared.has(obj.geometry)) resources.add(obj.geometry);
+    for (const mat of [obj.material].flat()) {
+      if (!mat || shared.has(mat) || resources.has(mat)) continue;
+      resources.add(mat);
+      if (!keepPaint) for (const v of Object.values(mat)) if (v?.isTexture && !shared.has(v)) resources.add(v);
+    }
+  });
+  for (const resource of resources) resource.dispose();
+  if (keepPaint) group.traverse(obj=>window.Aircraft.releasePaint(obj));
+}
+function switchGate(row) {
+  if (snapshot || movers.some(m=>m.departure?.tug || m.arrival?.connecting) || !AUS.gateOptions.includes(row)) return;
+  const gate = gates.find(g => g.ref === row.gate);
+  const index = aircraft.findIndex(a => a.parked && a.parked === gate?.parked);
+  if (index < 0) return;
+  const [next] = AUS.computePark(window.FLEET, window.Aircraft, [row]).park;
+  if (!next) return;
+  next.flight=ops.flight(next);
+  const plane = makeParked(next);
+  const changedType = gate.parked.type !== next.type;
+  park[park.indexOf(gate.parked)] = next;
+  gate.parked = next;
+  releaseGroup(aircraft[index].group, true);
+  fleet.add(plane.group);
+  aircraft[index] = plane;
+  if (changedType) rebuildRamp(gate.bridge ? ['bridges','vehicles'] : ['vehicles']);
+  renderer.shadowMap.needsUpdate = true;
+  requestDraw();
+  return plane;
+}
+function rebuildRamp(names) {
+  // The bridge and ramp vehicles are batched across the airport. Their
+  // positions depend on the door height, wings and wheelbase of the model.
+  for (const name of names) {
+    if (status[name] !== 'ok' || software) continue;
+    const group = new THREE.Group();
+    group.name = name;
+    group.visible = groups[name].visible;
+    const out = AUS.pieces[name].build({ THREE, scene, software, group, data:D, field:AUS.field, kit, park, gates, sun:SUN.clone() });
+    if (out?.update) updaters.set(name, out.update);
+    releaseGroup(groups[name]);
+    groups[name] = group;
+    scene.add(group);
+  }
+}
+
+// The saved board is immutable. Its optional replay starts shortly before
+// the first scheduled push and uses estimated gate-out times when available.
+let clock=0, outbound=null;
+const startAt = operations ? Date.parse(snapshot.fetched) : replaySchedule && snapshot.rows.length ? Math.max(Date.parse(snapshot.fetched),snapshot.rows[0].at-20000) : 0;
+const order=['18','9','24','15','29','7','25','30','22','12','14','32','35','37','34','6','5','3','2','16'];
+if (specials) order.push('19','26');
+let queue = [];
+if (WITH_AIRCRAFT && demo) {
+  // Start at the Southwest concourse. Inbound aircraft join the queue after docking.
+  queue=order.filter(gate=>park.some(p=>p.gate===gate)).map((gate,i)=>({gate,due:85+i*185}));
+} else if (WITH_AIRCRAFT && operations) {
+  for (const job of snapshot.jobs||[]) {
+    if (!job.arrival) { enqueue(job); continue; }
+    const [stand]=AUS.computePark(window.FLEET,window.Aircraft,[job]).park;
+    if (!stand) continue;
+    const approach=route.events.touchdown;
+    const path=ops.arrival(stand,approach+Math.max(0,job.dock-job.land));
+    if(path) enqueue({...job,stand,path,due:Math.max(0,job.land-approach),
+      offset:Math.max(0,approach-Math.max(10,job.land))});
+  }
+} else if (WITH_AIRCRAFT && replaySchedule) {
+  for (const p of park) {
+    if (!p.flight?.out) continue;
+    const path=AUS.departures.route(p,route);
+    if (path) queue.push({gate:p.gate,due:(Date.parse(p.flight.out)-startAt)/1000,path});
+  }
+}
+function enqueue(job) {
+  queue.push(job);
+  queue.sort((a,b)=>a.due-b.due);
+}
+function dispatch() {
+  const index=queue.findIndex(j=>j.due<=clock+1e-6 && (traffic.auto || j.manual || j.arrival));
+  if (index<0) return;
+  const [job]=queue.splice(index,1);
+  const retry=()=>{
+    if(!operations || clock-(job.firstDue??job.due)<1800)
+      enqueue({...job,firstDue:job.firstDue??job.due,offset:0,due:clock+10});
+  };
+  if (job.arrival) {
+    const {stand,path}=job;
+    if (gates.some(g=>g.ref===job.gate && g.parked) ||
+        movers.some(m=>m.arrival?.stand.gate===job.gate)) return operations ? retry() : undefined;
+    const t=job.offset||0;
+    if (!ops.available(path,t,movers)) return retry();
+    const plane=makeParked(stand);
+    plane.parked=null;
+    plane.flight=job.flight||ops.flight(stand,true);
+    plane.arrival={path,t,stand};
+    fleet.add(plane.group); aircraft.push(plane); movers.push(plane);
+    positionTraffic(0);
+    ui?.arrive(plane);
+    requestDraw();
+    return;
+  }
+  const plane=aircraft.find(a=>a.parked?.gate===job.gate);
+  if (!plane) return operations ? retry() : undefined;
+  if (operations && plane.parked.flight?.registration!==job.flight.registration) return;
+  const p=plane.parked, clearedPath=job.path || AUS.departures.route(p,route);
+  if (!clearedPath) return;
+  if (!ops.available(clearedPath,0,movers)) return retry();
+  plane.flight=job.flight||p.flight;
+  const gate=gates.find(g=>g.ref===p.gate);
+  const tug=homeTugs.get(p.gate) || AUS.departures.tug(THREE);
+  if (shades) tug.children[0].castShadow=false;   // it moves, and the map does not follow it
+  homeTugs.delete(p.gate);
+  tug.name='Pushback tug · Gate '+p.gate;
+  fleet.add(tug);
+  plane.departure={path:clearedPath,t:0,tug,stand:p,disconnect:groups.bridges?.userData.disconnect?.(p.gate)};
+  outbound=plane;
+  // Clear equipment and chocks for this stand. Keep the same mesh, paint,
+  // registration, wheels and fans throughout pushback, taxi and takeoff.
+  park.splice(park.indexOf(p),1);
+  gate.parked=null;
+  plane.parked=null;
+  movers.push(plane);
+  rebuildRamp(['vehicles']);
+  positionTraffic(0);
+  ui?.depart(plane,p);
+  ui?.track();
+  renderer.shadowMap.needsUpdate=true;
+}
+// Rebuilding the batched bridges invalidates their animation buffers. Rebind
+// the few active connections while retaining each stand's current extension.
+function rebuildBridges() {
+  rebuildRamp(['bridges']);
+  for (const m of movers) {
+    const d=m.arrival || m.departure;
+    const bind=groups.bridges?.userData.disconnect?.(d.stand.gate);
+    if (!bind) continue;
+    if (m.arrival && d.connecting) {
+      d.connect=bind;
+      bind(Math.max(0,(d.path.duration-d.t)/7));
+    } else if (m.departure && d.disconnect) {
+      d.disconnect=bind;
+      bind(m.pose.bridge);
+    }
+  }
+}
+function advanceArrival(plane,dt) {
+  const d=plane.arrival;
+  d.t=Math.min(d.t+dt,d.path.duration);
+  if (d.t>=d.path.events.dock && !d.connecting) {
+    d.connecting=true;
+    gates.find(g=>g.ref===d.stand.gate).parked=d.stand;
+    if (d.stand.bridge) rebuildBridges();
+  }
+  d.connect?.((d.path.duration-d.t)/7);
+  return d.path.sample(d.t);
+}
+function parkArrival(plane) {
+  if(plane.rig){
+    releaseGroup(plane.rig.root);
+    plane.rig=null;
+    plane.setGear(true);
+  }
+  const p=plane.arrival.stand;
+  plane.parked=p;
+  if(demo) p.flight=ops.flight(p);
+  else p.flight={...plane.flight,status:'Simulated arrival at gate'};
+  park.push(p);
+  plane.group.position.set(...p.pos);
+  plane.group.rotation.set(0,p.rotY,0);
+  ui?.parked(plane,p);
+  delete plane.arrival; delete plane.flight;
+  rebuildRamp(['vehicles']);
+  // The stand's own equipment can bring a tug to the same spot.
+  const tug=homeTugs.get(p.gate);
+  if (tug && groups.vehicles?.userData.tugs?.some(([x,z])=>Math.hypot(x-tug.position.x,z-tug.position.z)<12)) { releaseGroup(tug); homeTugs.delete(p.gate); }
+  if(demo) enqueue({gate:p.gate,due:clock+1400});
+  renderer.shadowMap.needsUpdate=true;
+}
+// Pushback tugs wait in front of their stand between departures.
+const homeTugs=new Map();
+function advanceDeparture(plane,dt) {
+  const d=plane.departure;
+  d.t=Math.min(d.t+dt,d.path.duration);
+  const pose=d.path.sample(d.t);
+  if (d.disconnect) {
+    d.disconnect(pose.bridge);
+    if (pose.bridge>=1) d.disconnect=null;
+  }
+  if (d.tug) {
+    if (pose.tug) {
+      const tow=d.path.tow(d.t);
+      d.tug.userData.place(tow);
+      plane.towAngle=tow.barYaw-pose.yaw;
+    } else {
+      plane.towAngle=0;
+      d.returning=d.tug;
+      d.tug=null;
+    }
+  }
+  if (d.returning) {   // unhooked: back to the gate it came from
+    const home=d.path.home;
+    if (home) d.returning.userData.place(home.sample(d.t));
+    if (!home || d.t>=home.end) {
+      if (home) homeTugs.set(d.stand.gate,d.returning); else releaseGroup(d.returning);
+      d.returning=null;
+    }
+  }
+  return pose;
+}
+function advanceClock(dt) {
+  const end=clock+dt;
+  do {
+    // Stop at each scheduled launch and completion, even during a camera jump.
+    let next=end;
+    for (const j of queue) if (traffic.auto || j.manual || j.arrival) next=Math.min(next,Math.max(clock,j.due));
+    for (const m of movers) {
+      const d=m.arrival||m.departure;
+      next=Math.min(next,clock+d.path.duration-d.t);
+    }
+    positionTraffic(Math.max(0,next-clock));
+    clock=next;
+    ui?.track();
+    for (let i=movers.length-1; i>=0; i--) {
+      const plane=movers[i], d=plane.departure || plane.arrival;
+      if (d.t<d.path.duration-1e-6) continue;
+      movers.splice(i,1);
+      if (plane.arrival) { parkArrival(plane); continue; }
+      aircraft.splice(aircraft.indexOf(plane),1);
+      ui?.retire(plane);
+      releaseGroup(plane.group,true);
+      if (plane===outbound) outbound=movers.findLast(m=>m.departure) || null;
+      if (demo) {
+        const path=ops.arrival(d.stand);
+        if (path) enqueue({arrival:true,gate:d.stand.gate,stand:d.stand,path,due:clock+70});
+      }
+    }
+    dispatch();
+  } while (clock<end-1e-6);
+  if (!demo && !movers.length && !queue.length) traffic.playing=false;
+}
+
+/* the visitor's interface: search, the aircraft card, the map, labels (ui.js) */
+let last = performance.now(), roadTime = 0;
+const hasPlayback = WITH_AIRCRAFT && (demo || live || movers.length>0 || ((replaySchedule || operations) && queue.length > 0));
+if (!ortho) {
+  try { ui = AUS.ui.mount({ groups, opened: () => layers.opened(), walk: () => walk, terminalView: software ? null : terminalView, cockpitView: software ? null : cockpitView, surfaceHeight:(x,z)=>surface?.height(x,z) || 0, refineAircraft, THREE, renderer, still: STILL, setDeck: (d) => { deck = d; }, scene, camera, controls, canvas, graphics, field: AUS.field, kit, aircraft, fly, setInset, turnBy, tiltBy, home: () => home(), zoomBy, groundPoint, requestDraw, setRotateHome, curb: () => { controls.autoRotate=false; show('curb',false); }, lite, software, live, fallback, snapshot, specials, switchGate, traffic: hasPlayback ? traffic : null, startAt, season, follow }); }
+  catch (e) { console.error('interface failed', e); }
+  if (covered()) window.addEventListener('aus-enter', () => visit(window.ausPlace, window.ausFlight), { once: true });
+  else visit(window.ausPlace || Q.get('place') || document.body.dataset.entry, window.ausFlight || Q.get('flight'));
+}
+
+const weatherSelect=document.querySelector('[data-weather-mode]');
+if(weatherSelect){
+  weatherSelect.value=weatherMode;
+  weatherSelect.onchange=()=>{
+    weatherMode=weatherSelect.value;
+    applyConditions(weatherMode==='live'?observation:AUS.effects.presets[weatherMode]);
+    const url=new URL(location.href);
+    if(weatherMode==='live')url.searchParams.delete('weather');
+    else url.searchParams.set('weather',weatherMode);
+    history.replaceState(history.state,'',url);
+  };
+  if(weatherMode!=='live')applyConditions(AUS.effects.presets[weatherMode]);
+}
+document.querySelector('[data-plane-lights]')?.addEventListener('change',e=>{
+  lighting=e.target.checked;
+  requestDraw();
+});
+if(cycle){
+  const tick=()=>{
+    if(!document.hidden && !stopped() && previewTime===null){
+      updateTime();
+      requestDraw();
+    }
+  };
+  document.querySelector('[data-sky-time]')?.addEventListener('input',event=>{
+    previewTime=AUS.solar.preview(Date.now(),+event.target.value);
+    updateTime(true);
+    requestDraw();
+  });
+  document.querySelector('[data-sky-now]')?.addEventListener('click',()=>{
+    previewTime=null;
+    tick();
+  });
+  updateTime();
+  document.addEventListener('visibilitychange',tick);
+  window.addEventListener('pageshow',tick);
+  setInterval(tick,10000);
+}
+const shadowAt = new THREE.Vector3(1e9, 0, 0);
+const frustum = new THREE.Frustum(), projection = new THREE.Matrix4(), bounds = new THREE.Sphere();
+function trafficInView() {
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return movers.concat(gliding).some(m => {
+    bounds.center.copy(m.group.position);
+    bounds.radius = m.spec.length;
+    return frustum.intersectsSphere(bounds);
+  });
+}
+let drawnAt = -Infinity, shadowTime = -Infinity, paceNow = 'busy';
+let lastMotion = -Infinity;
+/* How sharp a phone draws while the view moves. It starts a little above the page's own grid, and a phone that cannot
+   keep up drops to the grid itself for the rest of the visit. */
+let easyRatio = 1.25, slow = 0;
+const easy = () => easyRatio;
+function watchPace(ms) {
+  if (easyRatio === 1 || paceNow !== 'busy' || ms > 250) return;   // a longer gap is a pause, not a slow frame
+  slow = Math.max(0, slow + (ms > 36 ? 1 : -1));
+  if (slow > 20) easyRatio = 1;
+}
+let liveStep = null, gliding = [];   // live aircraft carried on between reports (live.js, glide.js)
+function sharpness(now, moving, simulate) {
+  const full = opening ? Math.min(1,pixelRatio()) : pixelRatio();
+  // Let the camera settle before reallocating the drawing buffer. A paused
+  // preview gets one final sharp frame even when no traffic tick is due.
+  if (moving) lastMotion = now;
+  const remaining = lastMotion + 500 - now;
+  const inMotion = moving || remaining > 0;
+  clearTimeout(sharpenTimer);
+  const motionRatio = Math.min(full, lite ? easy() : 1.5, Math.sqrt(1650000 / (innerWidth * innerHeight)));
+  const ratio = software && (moving || simulate) ? Math.min(980 / Math.max(innerWidth, innerHeight), full)
+    : !software && inMotion ? motionRatio : full;
+  if (resizePending) {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    if (software) {
+      renderer.setSize(w, h, false);
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    } else renderer.setDrawingBufferSize(w, h, ratio);
+    resizePending = false;
+  } else if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  if (!software && !moving && remaining > 0 && ratio < full) {
+    sharpenTimer = setTimeout(requestDraw, Math.ceil(remaining));
+  }
+}
+// Dean's cadence gate runs on display refresh. A timeout before every visible
+// frame misses refreshes, especially when traffic already takes most of a frame.
+function scheduleTraffic(visible, now) {
+  if (covered()) return;
+  if (visible && !software) { requestDraw(); return; }
+  const delay = visible ? 100 : 300;
+  trafficTimer = setTimeout(() => {
+    if (pending || document.hidden || stopped()) return;
+    pending = requestAnimationFrame(() => frame(!visible));
+  }, Math.max(0, delay - (performance.now() - now)));
+}
+function frame(idleCheck = false) {
+  clearTimeout(trafficTimer);
+  pending = 0;
+  if (stopped() || document.hidden) return;
+  const now = performance.now();
+  paceNow = pace(now);
+  if (!covered() && now - drawnAt < 1000 / PACE[paceNow] - 4) {
+    requestDraw();
+    return;
+  }
+  if (lite && !software) watchPace(now - drawnAt);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  const elapsed = Math.min(0.5, (now - last) / 1000);
+  last = now;
+  const playing = !covered() && traffic.playing && WITH_AIRCRAFT && !ortho && !intro;
+  const roadTraffic = playing && traffic.vehicles && hasPlayback && updaters.size > 0;
+  const animateScene=!covered() && !STILL && !ortho && (walk?.on ? !!walk.baggage :
+    (!hasPlayback || traffic.playing) && precipitation && conditions.density>0);
+  if(playing || animateScene) effectTime+=elapsed;
+  const simulate = playing && (movers.length || queue.some(j=>traffic.auto || j.manual || j.arrival));
+  if (simulate) {
+    advanceClock(elapsed);
+    // Only redraw an otherwise still scene while traffic is in the frame.
+    if (!animateScene && !roadTraffic && idleCheck && traffic.playing && !replaySchedule && !tracking && !trafficInView() && !flight && !pending) {
+      ui?.drawMap();
+      scheduleTraffic(false, now);
+      return;
+    }
+  }
+  gliding = playing && liveStep ? liveStep() : [];
+  if (gliding.length) {
+    ui?.track();
+    if (!animateScene && !roadTraffic && idleCheck && !tracking && !trafficInView() && !flight && !pending) {
+      ui?.drawMap();
+      scheduleTraffic(false, now);
+      return;
+    }
+  }
+  // Road traffic shares the real-time clock.
+  if (roadTraffic) {
+    const seconds = elapsed;
+    roadTime += seconds;
+    for (const [name, update] of updaters) {
+      try { update(seconds, roadTime); }
+      catch (err) { console.error('Animation failed in ' + name, err); updaters.delete(name); }
+    }
+  }
+  if (intro) {
+    if (!intro.hold) intro.t += Math.min(dt, 1 / 30);   // advances per frame, so a slow first second never skips the descent
+    const k = Math.min(1, intro.t / intro.dur), e = k * k * (3 - 2 * k), fade = Math.min(1, Math.max(0, (k - 0.08) / 0.42));
+    camera.position.lerpVectors(intro.from, intro.end, e);
+    controls.target.copy(intro.at);
+    camera.lookAt(intro.at);
+    veil.style.opacity = String(1 - fade * fade * (3 - 2 * fade));
+    if (k > 0.82 && !intro.hold) document.body.classList.remove('intro');
+    if (k >= 1 && !intro.hold) { intro = null; controls.enabled = true; veil.style.display = 'none'; }
+  }
+  if (cockpit?.on) cockpit.update(dt);
+  if (cockpit?.on || walk?.on) {
+    if (walk?.on) walk.update(dt);
+    scene.fog.density = haze * LOOK.fogMax * (thrifty ? 1.5 : 1);
+    if (!shades && (simulate || roadTraffic || gliding.length) && now - shadowTime >= 90) renderer.shadowMap.needsUpdate = true;
+  } else if (!ortho) {
+    if (flight) {
+      if (approach) endApproach('interrupted');
+      flight.t += Math.min(dt, 0.1);
+      const k = Math.min(1, flight.t / flight.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      camera.position.lerpVectors(flight.p0, flight.p1, e);
+      if (flight.startFov !== flight.endFov) {
+        camera.fov = THREE.MathUtils.lerp(flight.startFov, flight.endFov, e);
+        applyView();
+      }
+      camera.position.y += Math.sin(Math.PI * e) * flight.lift;
+      controls.target.lerpVectors(flight.a0, flight.a1, e);
+      camera.lookAt(controls.target);
+      if (k >= 1) flight = null;
+    } else if (approach) {
+      descend(now);
+    } else if (!intro) {
+      applyZoom(dt); applyPinch();
+      // Damping is normally per frame. Convert it to elapsed time, so a
+      // lower frame rate doesn't prolong a drag or slow down an orbit.
+      controls.dampingFactor = 1 - Math.pow(0.93, Math.max(0.5, dt * 60));
+      controls.enableDamping = !controls.autoRotate;
+      controls.update(dt);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      if (!tracking) stayAbove();
+    }
+    if (!flight && !intro && deck === null) stayOutside(); else { wasAt.copy(camera.position); aimedAt.copy(controls.target); }
+    lastY = camera.position.y;
+    if (Math.abs(inset.r - inset.right) > 0.5 || Math.abs(inset.b - inset.bottom) > 0.5) {
+      const k = 1 - Math.exp(-dt * 9);
+      inset.r += (inset.right - inset.r) * k; inset.b += (inset.bottom - inset.b) * k;
+      applyView();
+    }
+    if (camera.position.y < 0.5) camera.position.y = 0.5;
+    const away = camera.position.distanceTo(controls.target);
+    if (LOOK.lean) {
+      // Fit the depth range to the view, so an ordinary depth buffer keeps painted lines steady at every height.
+      const near = THREE.MathUtils.clamp(Math.min(camera.position.y * 0.12, away * 0.1), 0.3, 200);
+      if (Math.abs(near - camera.near) > camera.near * 0.1) { camera.near = near; camera.far = 45000; camera.updateProjectionMatrix(); }
+      scene.fog.density = haze * LOOK.fogMax * (thrifty ? 1.5 : 1) * Math.min(1, 1700 / (away + 700));   // a phone's simpler distance keeps to the haze
+    } else
+    scene.fog.density = haze * Math.min(LOOK.fogMax, (LOOK.fogMax / 0.00055) * 0.9 / (away * 3 + 600));   // haze thins as the view widens, so the far side of the field shows
+    // At a distance the moving shadows cover very few pixels.
+    // Reuse a shadow pass for a second traffic frame when the camera is
+    // stationary. Preserve the faster updates during navigation and follow.
+    const shadowInterval = paceNow === 'traffic' || paceNow === 'far' ? 90 :
+      away < 250 ? 45 : Math.min(100, Math.max(50,away / 12));
+    if (!shades && (simulate || roadTraffic || gliding.length) && now - shadowTime >= shadowInterval) {
+      renderer.shadowMap.needsUpdate = true;
+    }
+    // One map has to last on a phone, so it covers more ground and is drawn again less often, above all behind a moving aircraft.
+    const reach = shades ? THREE.MathUtils.clamp(away * 0.9, now - carriedAt < 1000 ? 300 : 90, 1500) : THREE.MathUtils.clamp(away * 0.75, 60, 1800);
+    if ((!flight || !Number.isFinite(shadowAt.reach)) && (shadowAt.distanceTo(controls.target) > reach * (shades ? 0.35 : 0.15) || Math.abs(reach - (shadowAt.reach || 0)) > reach * 0.2)) { shadowAt.copy(controls.target); shadowAt.reach = reach; aimShadows(new THREE.Vector3(controls.target.x, 0, controls.target.z), reach); }
+  }
+  tracking = false;
+  const moving = walk?.moving || cockpit?.moving || approach || (intro && !intro.hold) || flight || controls.autoRotate ||
+    Math.abs(zoom.log) >= 1e-4 || Math.abs(inset.r - inset.right) > 0.5 ||
+    Math.abs(inset.b - inset.bottom) > 0.5 || !!pending;
+  if (moving) requestDraw();
+  else if ((animateScene || simulate || roadTraffic || gliding.length) && !document.hidden) scheduleTraffic(animateScene || roadTraffic || trafficInView(), now);
+  sharpness(now, moving || ((simulate || gliding.length) && paceNow === 'drift'), simulate);
+  if (ui && !walk?.on && !cockpit?.on) { try { ui.frame(dt, !moving); } catch (e) { /* the interface must not stop the frame */ } }
+  if (shades?.update(aircraft)) renderer.shadowMap.needsUpdate = true;
+  // Keep the existing map overnight. Dawn and the preview both invalidate it.
+  if(cycle && !sun.intensity && sun.shadow.map) renderer.shadowMap.needsUpdate=false;
+  if (renderer.shadowMap.needsUpdate) shadowTime = now;
+  drawnAt = now;
+  if (walk?.baggage) {
+    renderer.render(walk.baggage.scene, camera);
+    return;
+  }
+  AUS.fleet?.update(ortho || camera);
+  precipitation?.(!walk?.on && !ortho ? conditions : null,camera.position,effectTime);
+  runLights?.(lighting && fleet.visible && !ortho ? aircraft : [],camera,effectTime,STILL);
+  if (walk?.on) walk.before();
+  if (!approach?.map || approach.turn || !approach.submitted) {
+    exhaust?.(playing && fleet.visible ? aircraft : [], ortho || camera, now);
+    renderer.render(scene, ortho || camera);
+    if (cockpit?.on) cockpit.render();
+    if (approach) approach.submitted = true;
+  }
+}
+document.addEventListener('visibilitychange', resume);
+window.addEventListener('pageshow', resume);
+canvas.addEventListener('webglcontextrestored', () => {
+  renderer.shadowMap.needsUpdate = true;
+  requestDraw();
+});
+running = !opening;
+loadTo(1);
+veil.classList.add('built');
+if (!intro) veil.style.display = 'none';
+if (running) frame();
+document.title = 'Open AUS · Austin-Bergstrom';
+window.__debug = { get walk() { return walk; }, get cockpit() { return cockpit; }, terminalView, cockpitView, THREE, scene, camera, renderer, controls, groups, show, fly, ui, traffic, movers, get pace() { return paceNow; } };   // for tools/ probes and the performance work
+const readiness = { view: mode, lite, software, pieces: status, parked: park.length, ui: !!ui, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, readyAfterMs: Math.round(performance.now()) };
+if(ui && !operations && !ortho && (AUS.live.hosted || !Q.has('dev'))) {
+  const feed=AUS.live.start({live,initial,THREE,software,aircraft,reduced:STILL,kit,fleet,ui,weather,release:releaseGroup,
+    gliding:()=>traffic.playing && !software && !STILL,
+    build:choice=>airframe(choice,true),
+    dock(stands){
+      const key=rows=>rows.map(s=>s.gate+':'+s.type).sort().join(',');
+      if(key(park)===key(stands)) return;
+      park.splice(0,park.length,...stands);
+      for(const g of gates) g.parked=park.find(s=>s.gate===g.ref)||null;
+      rebuildRamp(['bridges','vehicles']);
+    },
+    draw(){renderer.shadowMap.needsUpdate=true; requestDraw();}
+  });
+  liveStep=feed?.step;
+}
+if (opening) {
+  const progress = document.createElement('div');
+  progress.className='ui-landscape';
+  progress.textContent='Adding detail…';
+  if(approach)arrivalLabel=progress;
+  document.getElementById('ui')?.append(progress);
+  performance.mark('aus-controls');
+  terminalJob = prepareTerminal();
+  prepareCoverage();
+  // Allow the UI to paint before submitting the first scene with flight models.
+  await nextPaint();
+  running=true;
+  frame();
+  readiness.calls=renderer.info.render.calls;
+  readiness.triangles=renderer.info.render.triangles;
+  requestAnimationFrame(()=>performance.mark('aus-interactive'));
+  if (!await scenery) {
+    endApproach('interrupted');
+    progress.textContent='Airport details unavailable · Reload to retry';
+    return;
+  }
+  if (!approach && covered()) await new Promise(resolve=>setTimeout(resolve,1500));
+  await nextPaint();
+  if (!pendingSky && !skyTex) {
+    skyKey = JSON.stringify(skyReport ? skyReport.clouds || [] : null);
+    pendingSky = updateSky(skyReport, skyKey);
+  }
+  while (pendingSky) {
+    const job = pendingSky;
+    await job;
+    if (pendingSky === job) pendingSky = null;
+  }
+  if (stopped()) return;
+  renderer.shadowMap.enabled = sun.castShadow = !lite || thrifty;
+  lightScene();
+  await nextPaint();
+  // Start the second WebGL context after the terminal worker has had a
+  // chance to load Three and the current sky has its lighting.
+  if (approach) {
+    try { startMapFlight(approach); }
+    catch { approach.map?.stop(); approach.map = null; }
+  }
+  if (approach?.map) {
+    approach.map.lit = true;
+    approach.map.start();
+  }
+  if (approach) {
+    await buildAirport(true);
+    if (stopped()) return;
+    // A real render warms vertex buffers, shadow passes and background programs.
+    if (approach && covered()) {
+      renderer.render(scene, camera);
+      performance.mark('arrival-preloaded');
+    }
+    // Spend otherwise idle homepage frames on real aircraft. Stop at the
+    // first visible frame. Never delay Explore for the rest of the queue.
+    while (approach && covered() && upgrades.size && !stopped()) {
+      await nextPaint();
+      if (!covered() || !approach || stopped()) break;
+      const group = upgrades.keys().next().value;
+      refineAircraft(group);
+      await renderer.compileAsync(group, camera, scene);
+      renderer.shadowMap.needsUpdate = true;
+      if (covered() && !approach.map) renderer.render(scene, camera);
+    }
+    if (approach) approach.ready = true;
+    requestDraw();
+    if (covered() && !approach?.map) await new Promise(resolve => window.addEventListener('aus-enter', resolve, { once:true }));
+    // Input cancellation also resolves this wait. Keep indivisible aircraft
+    // builds off the moving-camera path.
+    if (approach && !approach.map) await approach.finished;
+    if (stopped()) return;
+    await nextPaint();
+  }
+  // Yield between models, prioritizing the aircraft under inspection.
+  let start=performance.now();
+  while (upgrades.size && !stopped()) {
+    const group=upgrades.has(ui?.selectedGroup) ? ui.selectedGroup : upgrades.keys().next().value;
+    refineAircraft(group);
+    if (performance.now()-start>24) {
+      requestDraw();
+      await nextPaint();
+      start=performance.now();
+    }
+  }
+  if(stopped())return;
+  runningModels = true;
+  await buildAirport();
+  if(stopped())return;
+  scene.getObjectByName("floor").visible=true;
+  opening.finish(); arrivalLabel=null;
+  if (approach?.map) {
+    showFinalTurn(approach);
+    await approach.finished;
+    if (stopped()) return;
+  }
+  for(const event of inputEvents) window.removeEventListener(event,postpone,true);
+  opening=null;
+  progress.remove();
+  drawMilestone();
+  await nextPaint();
+  readiness.detailAfterMs=Math.round(performance.now());
+}
+window.__ready = readiness;
+// Only zooming needs the map of roofs and walls, so it can wait until the airport is up.
+const mapSurface = () => { if (!ortho && !stopped()) surface = AUS.surface(THREE, ...[['terminal', 'context'], ['airside', 'landside']].map(names => names.map(name => groups[name]).filter(Boolean))); };
+if (!unfinished.length) setTimeout(mapSurface, 300);
+else {
+  // Let the terminal become interactive before building the rest.
+  const progress = document.createElement('div');
+  progress.className='ui-landscape'; progress.textContent=lite ? 'Adding trees and parking lots…' : 'Adding distant scenery…';
+  document.getElementById('ui')?.append(progress);
+  for (const finish of unfinished) { await nextPaint(); await finish(); requestDraw(); }
+  mapSurface();
+  progress.remove();
+  renderer.shadowMap.needsUpdate=true;
+  drawMilestone();
+  window.__ready.landscapeAfterMs=Math.round(performance.now());
+}
+
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<!--LOCAL_DESK-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src blob: 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Evidence library · Open AUS</title><link rel="stylesheet" href="../style.css"></head>
+<body><header><a class="brand" href="/">← Ace Review Desk</a><button id="lock" hidden>Lock library</button></header>
+<main><div class="eyebrow">Private review · Open AUS</div><h1>Photos &amp; feedback</h1>
+<form id="auth" class="paper"><label>Review key<input type="password" id="key" required autocomplete="off"></label>
+<small>Kept in this tab’s memory until you lock or reload.</small><button>Open library →</button></form>
+<p id="error" role="alert"></p>
+<div id="desk" class="layout" hidden>
+<section>
+<p id="identity"></p>
+<form id="filters">
+<label>Search by observation, credit or reference<input type="search" maxlength="100" name="q"></label>
+<label>Location<select name="area"><option value="">All locations</option></select></label>
+<div class="pair"><label>Detail<select name="subject"><option value="">All details</option></select></label>
+<label>Stage<select name="status"><option value="">All stages</option></select></label></div>
+<button>Search</button> <button type="reset" class="secondary">Clear</button></form>
+<div id="list" aria-live="polite"></div>
+<button id="previous" class="secondary">← Previous</button> <button id="next" class="secondary">Next →</button>
+</section>
+<section id="detail" class="paper" hidden><h2 id="heading"></h2>
+<code id="reference"></code><p><a id="permalink">Private record link</a></p><img id="photo" hidden alt="Private reference">
+<dl id="metadata"></dl>
+<button id="batch" class="secondary">View submission</button>
+<button id="related" class="secondary">All evidence for this object</button>
+<h2>Review history</h2><div id="history"></div>
+<form id="decision">
+<p class="notice">Check privacy, rights, date and what the source actually proves. Record uncertainties and conflicting references. Only verify after comparing the changed model with the evidence.</p>
+<div class="pair"><label>Location<select name="area"></select></label><label>Detail<select name="subject"></select></label></div>
+<label>Next stage<select name="status" required></select></label>
+<label>Finding and limits<textarea name="note" required minlength="3" maxlength="800" rows="4"></textarea></label>
+<label>Model PR or commit<input type="url" name="link" maxlength="200" placeholder="https://github.com/ace319/open-aus/pull/…"></label>
+<button>Record decision</button><p role="alert" id="issue"></p>
+</form></section></div></main><script type="module" src="../review.js"></script></body></html>

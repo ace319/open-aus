@@ -1,0 +1,28 @@
+{
+  "name": "open-aus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Austin-Bergstrom airport as a 3D world in the browser, built in code.",
+  "license": "MIT",
+  "scripts": {
+    "review": "node tools/review-desk.mjs --open",
+    "visit:explore": "node tools/visitor-patrol.mjs --explore",
+    "visit:campaign": "npm test && npm run build && node tools/visitor-patrol.mjs --cycle=0 && node tools/visitor-patrol.mjs --cycle=1",
+    "visit:search": "node tools/visitor-search.mjs",
+    "visit:audit": "npm run build && node tools/visitor-patrol.mjs",
+    "visit:flights": "npm run build && node tools/visit-terminal.mjs --flights",
+    "visit:terminal": "npm run build && node tools/visit-terminal.mjs",
+    "shoot:airport": "airport/tools/shoot.sh",
+    "shoot:plane": "plane/tools/shoot.sh",
+    "build": "node worker/build.mjs",
+    "test": "node --test worker/*.test.mjs monitor/*.test.mjs",
+    "gates": "npm run build && node tools/gates.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0",
+    "sharp": "0.35.5",
+    "wrangler": "4.177.0"
+  }
+}

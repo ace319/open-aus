@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://openausairport.com/">
+<title>Austin Airport in 3D – Explore Austin-Bergstrom | Open AUS</title>
+<meta name="description" content="Explore Austin-Bergstrom International Airport (AUS) in 3D. Follow aircraft, watch takeoffs and landings, and walk through the Barbara Jordan Terminal.">
+<meta property="og:site_name" content="Open AUS">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Austin Airport in 3D – Explore Austin-Bergstrom | Open AUS">
+<meta property="og:description" content="Explore Austin-Bergstrom International Airport (AUS) in 3D. Follow aircraft, watch takeoffs and landings, and walk through the Barbara Jordan Terminal.">
+<meta property="og:url" content="https://openausairport.com/">
+<meta property="og:image" content="https://openausairport.com/airport/open-aus.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Open AUS - Austin-Bergstrom in 3D at sunset">
+<meta name="twitter:image" content="https://openausairport.com/airport/open-aus.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="airport/film/arrive.jpg" media="(min-aspect-ratio: 13001/10000)">
+<link rel="preload" as="image" href="airport/film/arrive-tall.jpg" media="(max-aspect-ratio: 13/10)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23dc5f35'/%3E%3Cpath fill='white' d='M15 5h2v8l9 5v2l-9-3v6l3 2v2l-4-1-4 1v-2l3-2v-6l-9 3v-2l9-5z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff8eb;color:#172139;font:17px/1.45 Arial,sans-serif}
+a,button{color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+button{background:none;border:none;padding:0}
+a:hover,button:hover{text-decoration:underline;text-underline-offset:5px}
+header,nav,.actions,.bar,footer,.brand{display:flex;align-items:center;gap:24px}
+header,footer,.bar{justify-content:space-between}
+header,footer{padding:18px 5vw;font-size:15px;font-weight:600}
+.brand{gap:10px;font-size:21px;letter-spacing:-1px}
+svg{width:35px;fill:#fff8eb;background:#be441f;border-radius:50%;padding:6px}
+/* The arrival. One scene stays put while the page scrolls past it: a screen of scrolling for each of its five stops. */
+#arrival{height:calc(5*max(100svh,320px) + 60px)}
+.stage{position:sticky;top:0;height:100svh;min-height:320px;overflow:hidden;isolation:isolate;container-type:size;touch-action:pinch-zoom;background:#f7ddd0}
+/* Everything in the scene is sized from the picture, so the plane's tail always meets the same letters. */
+.scene{--s:max(1cqw,1.77778cqh);position:absolute;left:50%;top:50%;width:calc(100*var(--s));height:calc(56.25*var(--s));transform:translate(-50%,-50%)}
+.scene>*{position:absolute;inset:0;width:100%;height:100%}
+.scene img{object-fit:cover}
+#back{opacity:0}#back.on{opacity:1}
+.scene h1{top:30%;height:auto;font-size:calc(16.4*var(--s));text-align:center;padding-right:.06em;white-space:nowrap}
+.scene canvas{pointer-events:none}
+.hello{position:absolute;inset:0;pointer-events:none}
+.hello>*{pointer-events:auto}
+.hello p{position:absolute;left:0;right:0;bottom:calc(50% + 11.6*max(1cqw,1.77778cqh));text-align:center;font-size:clamp(18px,1.7cqw,28px);letter-spacing:-.03em;line-height:1.25;font-weight:600}
+.hello .actions{position:absolute;left:max(24px,5cqw);bottom:36px}
+/* The way on. It is the brightest thing on the page at the start, and stays at every stop to say what comes next. */
+#next{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:10px 11px 10px 30px;border-radius:40px;background:#be441f;color:#fff;font-size:22px;font-weight:bold;letter-spacing:-.02em;white-space:nowrap;box-shadow:0 10px 30px #17213959;transition:opacity .4s,visibility 0s,background .4s}
+#next i{position:relative;width:52px;height:52px;border-radius:50%;background:#fff8eb;color:#be441f;overflow:hidden}
+#next svg{position:absolute;inset:0;width:28px;height:28px;margin:auto;padding:0;background:none;border-radius:0;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;animation:drip 1.3s ease-in-out infinite}
+#next:before{content:"";position:absolute;inset:0;border-radius:inherit;border:3px solid #be441f;animation:ring 1.7s ease-out infinite}
+#next.later{font-size:17px;padding:6px 7px 6px 20px;gap:11px}
+#next.later i{width:38px;height:38px}#next.later svg{width:21px;height:21px}
+#next.later:before{display:none}
+#next.in i{transform:rotate(-90deg)}
+#next[aria-busy=true]{padding-right:30px;min-height:58px}#next[aria-busy=true]:before{display:none}#next[aria-busy=true]:after{background:#fff8eb;height:4px}
+#next.away{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+@keyframes drip{0%,100%{transform:translateY(-5px)}50%{transform:translateY(5px)}}
+@keyframes ring{from{opacity:.9;transform:none}80%,to{opacity:0;transform:scale(1.13,1.5)}}
+.stop{position:absolute;left:0;right:0;bottom:0;padding:26vh max(24px,5cqw) 44px;color:#fff8eb;background:linear-gradient(transparent,#17213999 45%,#172139e6);visibility:hidden;opacity:0;transition:opacity .35s,visibility 0s .35s}
+.stop.on{visibility:visible;opacity:1;transition:opacity .45s}
+.stop>*{transform:translateY(22px);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.stop.on>*{transform:none}
+.stop h2{font-size:clamp(38px,5.4cqw,92px);line-height:1;margin:0 0 12px}
+.stop p{max-width:560px;font-size:clamp(17px,1.35cqw,21px);margin-bottom:22px}
+.stop a{display:inline-flex;gap:12px;background:#fff8eb;color:#172139;padding:14px 23px;border-radius:36px;font-weight:bold;font-size:16px}
+.route{position:absolute;right:max(14px,2cqw);top:50%;transform:translateY(-50%);display:grid;gap:2px;justify-items:end;color:#fff8eb;transition:opacity .4s,visibility 0s}
+.route.dark{color:#172139}.route.dark [aria-current]:not(:hover):not(:focus-visible) span{opacity:0}.route.dark button,.route.dark button:after{text-shadow:none;box-shadow:none}
+.route button{display:flex;align-items:center;gap:10px;height:44px;padding:0 10px;font-size:14px;font-weight:bold;text-shadow:0 1px 8px #172139}
+.route button span{opacity:0;transform:translateX(6px);transition:.25s}
+.route button:is(:hover,:focus-visible) span,.route [aria-current] span{opacity:1;transform:none}
+.route button:after{content:"";width:9px;height:9px;border-radius:9px;background:currentColor;box-shadow:0 0 6px #17213999;transition:height .25s}
+.route [aria-current]:after{height:26px}
+[aria-busy=true]{position:relative;overflow:hidden}
+:is(a,#next)[aria-busy=true]:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#ff8f5c;animation:busy 1.4s ease-in-out infinite}
+@keyframes busy{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+h1,h2,h3,p{margin:0}
+h1{line-height:.98;letter-spacing:-.085em}
+h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.065em}
+h2{text-wrap:balance}h2 em{letter-spacing:-.05em;word-spacing:.12em}
+.actions{justify-content:center;gap:12px}
+.actions>*{display:flex;align-items:center;gap:12px;background:#fff8ebde;padding:14px 23px;border-radius:36px;font-weight:bold;font-size:16px}
+.actions #airport{background:#172139;color:white}
+small,.label{font:12px/1.4 Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.label{color:#a43b1b;font-weight:bold}
+#board{position:absolute;right:max(128px,9cqw);bottom:max(44px,12cqh);width:370px;padding:14px;border-radius:24px;background:#172139e0;box-shadow:0 14px 40px #17213955}
+#board[hidden]{display:none}
+#board .top{display:flex;gap:6px;margin-bottom:8px}
+#board button{flex:1;height:44px;border-radius:22px;font-size:15px;font-weight:bold}
+#board [aria-pressed=true]{background:#fff8eb;color:#172139}
+#board ol{list-style:none;margin:0;padding:0}
+#board a,#board li>p{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:baseline;width:100%;max-width:none;margin:0;padding:7px 12px;border-radius:14px;background:none;color:inherit;font-size:16px;line-height:1.3}
+#board a:hover,#board a:focus-visible,#board [aria-busy]{background:#fff8eb1f;text-decoration:none}
+#board b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#board b i{font-style:normal;font-weight:normal}
+#board time{font-size:15px;font-weight:normal;white-space:nowrap}
+#board a span{grid-column:1/-1;font-size:14px;font-weight:normal;color:#d9d3cf}
+#board small{display:block;padding:8px 12px 0;font:13px/1.35 inherit;font-family:inherit;letter-spacing:0;text-transform:none;color:#d9d3cf}
+#board :focus-visible{outline-color:#ffb38f}
+@media(max-height:760px){#board li:nth-child(n+6){display:none}}
+@media(max-height:680px){#board li:nth-child(n+5){display:none}}
+@media(min-width:861px){.stop[data-place=flight] p{max-width:min(560px,100cqw - 590px)}}
+@media(min-width:861px) and (max-width:1023px) and (min-height:481px){#board{bottom:112px}}
+/* Where there is no space beside the words, the board sits above them. */
+@media(max-width:860px) and (min-height:481px){
+.stop[data-place=flight]{display:flex;flex-direction:column;align-items:flex-start;padding-top:70px;background:linear-gradient(transparent,#17213999 30%,#172139e6)}
+#board{position:static;order:-1;width:min(420px,100% - 34px);margin-bottom:20px;padding:10px}
+#board li:nth-child(n+5){display:none}}
+@media(max-width:860px) and (min-height:481px) and (max-height:700px){#board li:nth-child(n+4){display:none}}
+@media(max-width:860px) and (min-height:481px) and (max-height:620px){#board li:nth-child(n+3),#board small{display:none}}
+@media(max-height:480px){.route [aria-current]:not(:hover):not(:focus-visible) span{opacity:0}#board{top:12px;bottom:auto;right:64px;width:300px;padding:8px}#board li:nth-child(n+4){display:none}.stop[data-place=flight]{position:absolute;top:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start}.stop[data-place=flight] p{max-width:calc(100cqw - 410px)}}
+@media(max-height:480px) and (max-width:640px){#board{display:none}.stop[data-place=flight] p{max-width:none}}
+#about{position:relative;z-index:1;margin-top:-44px;border-radius:44px 44px 0 0;background:#172139;color:#fff8eb;padding:clamp(56px,6vw,112px) 6vw;min-height:calc(100svh - 60px);display:grid;align-content:center}
+.story{width:min(100%,1240px);margin:auto;display:grid;grid-template-columns:4fr 6fr;gap:6vw;align-items:start}
+#about h2{font-size:clamp(46px,5vw,82px);line-height:1.03;letter-spacing:-.055em}
+#about h2 em{color:#ffad83;display:block}
+.story img{width:100%;display:block;border-radius:18px;margin:32px 0 22px}
+.signature{font-size:16px;line-height:1.55;color:#e3dcd4}
+.signature strong{display:block;font-size:23px;color:#fff8eb}
+.signature a{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.signature a:hover,.signature a:focus-visible{color:#ffad83}
+.story p{font-size:clamp(17px,1.36vw,21px);line-height:1.55;text-wrap:pretty}
+.story p+p{margin-top:1em}
+.story p strong{color:#ffad83}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.links>*{display:inline-flex;justify-content:center;align-items:center;padding:12px 16px;min-height:46px;border:1px solid #fff8eb80;border-radius:30px;font-weight:bold;font-size:15px}
+.links a:first-child{background:#fff8eb;color:#172139}
+.links>a:hover{background:#ffad83;color:#172139;text-decoration:none}
+.credits{width:min(100%,1240px);margin:42px auto 0;padding-top:22px;border-top:1px solid #fff8eb44;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:15px}
+.credits a{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:900px){
+.story{grid-template-columns:1fr;gap:20px;max-width:650px}
+.story h2 em{display:inline!important}
+.story img{display:none}
+.signature{margin-top:18px}
+.credits{max-width:650px}
+}
+@media(max-width:610px){.links{display:grid;grid-template-columns:1fr 1fr}.links>*{padding:11px 4px;font-size:14px}}
+:focus-visible{outline:3px solid #be441f;outline-offset:3px}
+#about :focus-visible{outline-color:#ffb38f}
+video{display:block}
+.scene h1,.hello{transition:opacity .4s}
+@media(prefers-reduced-motion:reduce){.scene h1,.hello,.stop,.stop>*,.route,.route *,#viewer{transition:none!important}#next,#next:before,#next svg{transition:none!important;animation:none!important}}
+@media(max-width:680px){
+header,footer{font-size:13px;gap:8px}nav{gap:14px}.brand{font-size:18px}nav a:is(:first-child,:last-child){display:none}
+nav{gap:14px}#about{padding:54px 6vw}#about p{font-size:17px}
+footer{flex-wrap:wrap}}
+@media(max-width:680px){
+.hello .actions{left:0;right:0;bottom:96px}
+#next{bottom:20px;font-size:19px;padding:8px 9px 8px 24px}#next i{width:44px;height:44px}
+.hello p{text-wrap:balance;padding-inline:max(0px,50% - 200px)}.hello p br{display:none}
+.actions{gap:7px}.actions>*{padding:13px 14px;gap:7px;font-size:15px}.actions small{display:none}
+.stop{padding:18vh 20px 102px}.stop p{margin-bottom:16px;max-width:calc(100% - 34px)}
+.route{right:2px}.route button span{display:none}.route.dark{visibility:hidden}}
+@media(max-width:350px){.hello p{font-size:15px!important}.actions{gap:5px}.actions>*{padding:12px 10px;font-size:13.5px;white-space:nowrap}}
+/* Where the buttons would meet, the way on sits below them. */
+@media(min-width:681px) and (max-width:1360px){.hello .actions{left:0;right:0;bottom:118px}.stop{padding-bottom:104px}}
+@media(max-height:480px) and (min-width:560px){.hello .actions{left:14px;right:auto;bottom:16px}#next{left:auto;right:64px;bottom:12px;transform:none;font-size:16px;padding:5px 6px 5px 18px}#next i{width:38px;height:38px}.stop{padding-bottom:22px}.actions small{display:none}.actions>*{padding:12px 15px;font-size:15px}}
+@media(max-height:480px) and (min-width:560px) and (max-width:640px){#next,#next.later{right:52px;font-size:14px;padding:4px 5px 4px 13px;gap:8px}#next i,#next.later i{width:32px;height:32px}.hello .actions{gap:5px}.actions>*{padding:11px;font-size:14px;gap:6px}}
+/* An upright screen gets its own pictures, with the name on two lines above the plane. */
+@media(max-aspect-ratio:13/10){
+.scene{--s:max(1cqw,.5625cqh);height:calc(177.778*var(--s))}
+.scene h1{top:27.5%;font-size:calc(35*var(--s));line-height:.84;padding:0}
+.scene h1 em{display:block}
+.hello p{bottom:calc(50% + 41*max(1cqw,.5625cqh));font-size:clamp(17px,2.4cqw,24px);padding:0 20px}}
+header{position:absolute;left:0;right:0;top:0;z-index:2}
+/* Keep the preloaded viewer at its final dimensions without exposing it to input. */
+#viewer{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f7ddd0;z-index:10}
+#viewer{transition:opacity .7s}
+#viewer[inert]{opacity:0;pointer-events:none;transition:none}
+body.exploring{overflow:hidden}
+body.inside>header,body.inside>main,body.inside>footer{display:none}
+header a{white-space:nowrap}
+nav [data-evidence]:before{display:none!important}
+#about [data-evidence]:before{margin-right:8px}
+.byline{display:block;margin:7px auto 0;font:normal clamp(14px,1.12vw,18px)/1.35 Arial,sans-serif;letter-spacing:0;text-wrap:balance}
+.byline a{font-weight:bold;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+@media(min-width:621px) and (max-aspect-ratio:13/10){.hello p{bottom:min(calc(50% + 41*max(1cqw,.5625cqh)),100cqh - 120px)}}
+@media(max-width:620px),(max-height:530px){
+.hello p{bottom:auto;top:65px;font-size:16px;padding-inline:12px}
+.byline{font-size:14px;margin-top:4px}
+}
+@media(max-height:680px) and (max-width:620px),(max-height:530px){.hello .intro{display:none}.hello p{top:55px}}
+</style>
+<link rel="stylesheet" href="evidence/panel.css">
+<script defer src="evidence/panel.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Open AUS","url":"https://openausairport.com/"}</script>
+</head>
+<body>
+<header><a class="brand" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(40 12 12)" d="M10.5 4Q12 -2 13.5 4V9L23 15V17L13.5 14V20L17 22V23L12 22L7 23V22L10.5 20V14L1 17V15L10.5 9Z"/></svg>Open AUS</a>
+<nav><a href="#arrival" id="tour">What you can do</a><a href="#about">About</a><a data-evidence href="evidence/">Share photos</a><a href="https://github.com/ace319/open-aus">GitHub ↗</a></nav></header>
+<main>
+<section id="arrival" aria-label="Arriving at AUS">
+<div class="stage">
+<div class="scene">
+<img id="still" alt="">
+<canvas id="back" aria-hidden="true"></canvas>
+<h1>Open <em>AUS</em></h1>
+<canvas id="front" aria-hidden="true"></canvas>
+</div>
+<article class="stop" data-place="flight"><h2>Find <em>a flight.</em></h2>
+<p>Check arrivals and departures at Austin-Bergstrom International Airport (AUS). Gate occupancy is estimated.</p>
+<a href="airport/index.html?place=flight">Search flights <span aria-hidden="true">→</span></a>
+<div id="board" hidden><div class="top"><button data-way="arrivals" aria-pressed="true">Arrivals</button><button data-way="departures" aria-pressed="false">Departures</button></div><ol></ol><small></small></div></article>
+<article class="stop" data-place="ramp"><h2>Follow <em>a plane.</em></h2>
+<p>Select a plane at a gate to explore its route and see where it fits into the day’s activity.</p>
+<a href="airport/index.html?place=ramp">See the planes <span aria-hidden="true">→</span></a></article>
+<article class="stop" data-place="inside"><h2>Find <em>a gate.</em></h2>
+<p>Walk through the Barbara Jordan Terminal to a gate and see which shops and restaurants are nearby.</p>
+<a href="airport/index.html?place=inside">Walk the terminal <span aria-hidden="true">→</span></a></article>
+<article class="stop" data-place="field"><h2>See <em>the whole airport.</em></h2>
+<p>Watch aircraft taxi, take off and land. Live positions are delayed. A labeled replay takes over when live tracking is unavailable.</p>
+<a href="#about">The story behind Open AUS <span aria-hidden="true">↓</span></a></article>
+<nav class="route dark" aria-label="Stops on the way in"><button data-stop="0"><span>Start</span></button><button data-stop="1"><span>Find a flight</span></button><button data-stop="2"><span>Aircraft</span></button><button data-stop="3"><span>Gates</span></button><button data-stop="4"><span>The airport</span></button></nav>
+<div class="hello"><p><span class="intro">Walk the terminal and follow live flights in 3D.</span>
+<span class="byline">An independent, open-source project conceived and managed by <a href="#about">Ace Dowling</a>.</span></p>
+<div class="actions"><a id="airport" href="airport/index.html">Explore the airport <span>→</span></a><a id="find" href="airport/index.html?place=flight">Find a flight</a></div></div>
+<button id="next"><span>Scroll to look around</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg></i></button>
+</div></section>
+<section id="about" aria-labelledby="story-title" tabindex="-1">
+<div class="story">
+<div><h2 id="story-title">The story behind <em>Open AUS</em></h2>
+<img src="airport/film/stop-ramp.jpg" alt="A view of the ramp in the Open AUS airport model" width="1600" height="900" style="height:auto">
+<div class="signature"><strong><a href="https://www.linkedin.com/in/ace-dowling-0866b6248/" target="_blank" rel="noopener" aria-label="Ace Dowling on LinkedIn">Ace Dowling</a></strong>Founder &amp; Project Manager, Open AUS<br>Southwestern University · Class of 2028</div></div>
+<div>
+<p>I’ve always been fascinated by airports, airline routes and everything that happens behind the scenes to get people where they’re going.</p>
+<p>I conceived Open AUS as a way to explore that complexity and make it accessible to anyone. My goal is to create an accurate, interactive, open-source 3D model of Austin-Bergstrom International Airport that brings together aviation, technology and the passenger experience.</p>
+<p>As the project’s founder and manager, I direct its development, research airport operations and establish priorities.</p>
+<p><strong>But I need your help!</strong> Share your photos, offer feedback and follow our progress on X and Instagram. Every contribution helps make Open AUS more accurate, more useful and more engaging.</p>
+<div class="links">
+<a href="plane/">Explore aircraft in 3D</a>
+<a href="airport/index.html?place=runways">View both runways</a>
+<a data-evidence href="evidence/">Share photos</a>
+<a href="evidence/#kind=Correction" target="_blank" rel="noopener">Give feedback</a>
+<a href="https://x.com/AceDowling" target="_blank" rel="noopener" aria-label="X for Open AUS Airport">X</a>
+<a href="https://www.instagram.com/openausairport/" target="_blank" rel="noopener" aria-label="Instagram for Open AUS Airport">Instagram</a>
+</div>
+</div></div>
+<div class="credits"><span>Open AUS is independent of the airport. Check with your airline for current flight and gate information.</span><a href="https://github.com/ace319/open-aus#readme">See how it works on GitHub ↗</a></div>
+</section>
+</main>
+<footer><span>Open AUS · An independent project</span><a href="https://www.openstreetmap.org/copyright">Map data © OpenStreetMap contributors</a></footer>
+<script>
+const explore=document.querySelector('#airport');
+let wayIn=explore;
+if(location.protocol !== 'file:') explore.href='airport/';
+const destination=explore.href, homeTitle=document.title;
+let viewer, settleIn=0;
+function preload(){
+  if(viewer || document.hidden || location.protocol==='file:' || navigator.connection?.saveData) return;
+  viewer=document.createElement('iframe');
+  viewer.id='viewer';
+  viewer.title='Open AUS 3D airport';
+  viewer.inert=true;
+  viewer.allowFullscreen=true;
+  viewer.src=destination;
+  viewer.onload=()=>{
+    // Keep refresh and shared links pointed at the current airport mode.
+    const url=viewer?.contentDocument?.URL;
+    if(viewer && !viewer.inert && url?.startsWith(location.origin+'/'))
+      history.replaceState({airport:true},'',url);
+  };
+  document.body.append(viewer);
+}
+function showAirport(on,place,flight){
+  if(on && !viewer) return location.replace(location.href);
+  document.body.classList.toggle('exploring',on);
+  // The page stays behind the airport while one dissolves into the other, and comes back where it was left.
+  clearTimeout(settleIn);
+  if(on){settleIn=setTimeout(()=>document.body.classList.add('inside'),calm.matches?0:750);}
+  else{document.body.classList.remove('inside');goBack();layout();requestAnimationFrame(()=>{history.scrollRestoration='auto';});}
+  wakeScene();
+  document.title=on?'Open AUS · Austin-Bergstrom':homeTitle;
+  if(on){
+    viewer.inert=false;
+    viewer.contentWindow.focus();
+    viewer.contentWindow.ausPlace=place;
+    viewer.contentWindow.ausFlight=flight;
+    viewer.contentWindow.dispatchEvent(new Event('aus-enter'));
+  }else if(viewer){
+    viewer.remove();
+    viewer=null;
+    wayIn.focus({preventScroll:true});
+  }
+}
+// Every way in shares this: the main button, the search and the pictured views, which name a place to open at.
+// The picture stays up while the airport is built behind it, then one dissolves into the other.
+let opening=false;
+// The airport flies in by itself while the rest of it is built. A named place has nothing to hide that behind, so it waits for all of it.
+function built(place){
+  const w=viewer?.contentWindow, at=name=>w?.performance.getEntriesByName(name)[0];
+  if(w?.__ready || at(place?'arrival-detail':'arrival-preloaded')) return true;
+  // The phone version has no more to do until it is opened, so it never gets as far as the detail.
+  const first=at('arrival-preloaded');
+  if(first && !at('aus-terminal-worker') && w.performance.now()-first.startTime>1200) return true;
+  const open=at('aus-interactive');
+  return !!open && w.performance.now()-open.startTime>12000;
+}
+async function enter(event,place,flight){
+  if(location.protocol==='file:' || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if(opening) return;
+  const link=event.currentTarget, label=link.innerHTML, url=place==='inside'?link.href:place?destination+'?place='+place+(flight?'&flight='+encodeURIComponent(flight):''):destination;
+  opening=true;wayIn=link;
+  link.setAttribute('aria-busy','true');(flight?link.querySelector('span'):link).textContent='Opening the airport…';
+  performance.mark('aus-explore');
+  if(place) await new Promise(done=>setTimeout(done,150));   // let the button say so first
+  preload();
+  const until=performance.now()+25000;
+  while(viewer && !built(place) && performance.now()<until) await new Promise(next=>setTimeout(next,60));
+  opening=false;link.removeAttribute('aria-busy');link.innerHTML=label;
+  // Fall back to normal navigation if embedding failed.
+  if(!built(place)) return location.assign(url);
+  history.scrollRestoration='manual';   // coming back is handled here, even if the screen has turned since
+  history.pushState({airport:true},'',url);
+  showAirport(true,place,flight);
+}
+const find=document.querySelector('#find');
+if(location.protocol!=='file:') find.href='airport/?place=flight';
+explore.addEventListener('click',event=>enter(event));
+find.addEventListener('click',event=>enter(event,'flight'));
+window.addEventListener('popstate',event=>{
+  if(!!event.state?.airport!==document.body.classList.contains('exploring')) showAirport(!!event.state?.airport);
+});
+/* The arrival. A plane rolls in and the picture loops beside it. Each scroll then flies the camera on to the next stop: the
+   gates, the ramp, the terminal and up over the airfield. The clips were rendered from the 3D airport, and each stop is
+   the very view its link opens. */
+const calm=matchMedia('(prefers-reduced-motion: reduce)'), upright=matchMedia('(max-aspect-ratio: 13/10)'), fingers=matchMedia('(pointer: coarse)');
+const arrival=document.querySelector('#arrival'), hero=arrival.querySelector('.stage'), first=document.querySelector('#still');
+const title=hero.querySelector('h1'), hello=hero.querySelector('.hello');
+const route=hero.querySelector('.route'), dots=[...route.children], stops=[...hero.querySelectorAll('.stop')];
+// Where each stop sits, in seconds of the flight.
+const WHEN=[0,5,7.6,11.2,15.55], PICTURE=['hero','stop-east','stop-ramp','stop-inside','stop-field'], FPS=30;
+let resting=calm.matches || !!navigator.connection?.saveData, seen=true, settledIn=false, arrived=false, stop=0, playhead=0, speed=0, beat=0, late=0, ticking=0, last=0, outline=null;
+const file=(name,ext)=>'airport/film/'+name+(upright.matches?'-tall':'')+ext;
+const screens=()=>Math.max(0,(scrollY-arrival.offsetTop)/hero.offsetHeight);
+const watching=()=>document.body.classList.contains('exploring');
+
+/* A clip, decoded one frame at a time. Asking a video element for a new moment again and again stutters, most of
+   all in Safari. Here the frames around the current one are already decoded, whichever way the flight is going. */
+class Clip{
+  constructor(name){
+    this.frames=new Map();this.waiting=new Set();this.fed=-1;this.lo=0;this.hi=0;this.have=0;this.bytes=new Uint8Array(0);
+    this.broken=!('VideoDecoder' in window);
+    this.loaded=this.broken?Promise.resolve():this.load(file(name,'.mp4')).catch(()=>{this.broken=!this.closed;wakeScene();});
+  }
+  async load(url){
+    const r=await fetch(url,{priority:'low'});
+    if(!r.ok) throw Error(url);
+    this.bytes=new Uint8Array(+r.headers.get('content-length')||1<<20);
+    for(const reader=r.body.getReader();;){
+      const {done,value}=await reader.read();
+      if(this.closed) return reader.cancel();
+      if(done) break;
+      if(this.have+value.length>this.bytes.length){const more=new Uint8Array(2*(this.have+value.length));more.set(this.bytes);this.bytes=more;}
+      this.bytes.set(value,this.have);this.have+=value.length;
+      if(!this.samples && this.index()) this.start();
+      wakeScene();
+    }
+    if(!this.samples) throw Error('index');
+  }
+  // Read where each frame is from the front of the file, so the first ones can play before the rest arrives.
+  index(){
+    const v=new DataView(this.bytes.buffer,0,this.have), kind=at=>String.fromCharCode(...this.bytes.subarray(at+4,at+8));
+    const find=(name,s,e)=>{while(s+8<=e){const n=v.getUint32(s);if(kind(s)===name) return s+n<=e?[s+8,s+n]:null;if(n<8) return null;s+=n;}return null;};
+    let box=[0,this.have];
+    for(const name of ['moov','trak','mdia','minf','stbl']) if(!(box=find(name,...box))) return false;
+    const table=name=>find(name,...box)?.[0], list=(at,n)=>Array.from({length:n},(_,i)=>v.getUint32(at+4*i));
+    const [avc,end]=find('avc1',table('stsd')+8,box[1]), [setup,stop]=find('avcC',avc+78,end);
+    const sizes=table('stsz'), chunks=table('stco'), runs=table('stsc'), keys=new Set(list(table('stss')+8,v.getUint32(table('stss')+4)));
+    const run=list(runs+8,3*v.getUint32(runs+4)), samples=[];
+    list(chunks+8,v.getUint32(chunks+4)).forEach((at,c)=>{
+      let r=0;while(run[3*r+3]<=c+1) r++;
+      for(let i=0;i<run[3*r+1];i++){const n=samples.length, size=v.getUint32(sizes+12+4*n);samples.push({at,size,key:keys.has(n+1)});at+=size;}
+    });
+    const description=this.bytes.slice(setup,stop), hex=[...description.subarray(1,4)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    this.setup={codec:'avc1.'+hex,codedWidth:v.getUint16(avc+24),codedHeight:v.getUint16(avc+26),description,optimizeForLatency:true};
+    return this.samples=samples;
+  }
+  start(){
+    this.decoder=new VideoDecoder({
+      output:f=>{
+        const n=Math.round(f.timestamp*FPS/1e6);this.waiting.delete(n);
+        if(this.closed || n<this.lo || n>this.hi) return f.close();
+        this.frames.get(n)?.close();this.frames.set(n,f);wakeScene();
+      },
+      error:()=>{this.broken=true;wakeScene();}
+    });
+    this.decoder.configure(this.setup);
+  }
+  key(n){while(!this.samples[n].key) n--;return n;}
+  feed(from,to){
+    for(let n=from;n<=to;n++){
+      const s=this.samples[n];
+      if(!s || s.at+s.size>this.have) return;
+      this.decoder.decode(new EncodedVideoChunk({type:s.key?'key':'delta',timestamp:n*1e6/FPS,data:this.bytes.subarray(s.at,s.at+s.size)}));
+      this.waiting.add(n);this.fed=n;
+    }
+  }
+  // The frame for this moment, or the closest one at hand. Also gets the next few ready.
+  at(n,back){
+    if(!this.samples || this.broken) return null;
+    const end=this.samples.length-1, key=this.key(n=Math.min(n,end)), before=key?this.key(key-1):0;
+    this.lo=back?before:n-2;this.hi=back?n+2:n+10;
+    for(const [i,f] of this.frames) if(i<this.lo || i>this.hi){f.close();this.frames.delete(i);}
+    if(this.waiting.size>80){this.decoder.reset();this.decoder.configure(this.setup);this.waiting.clear();this.fed=-1;}
+    if(!this.frames.has(n) && !this.waiting.has(n)) this.feed(this.fed>=key && this.fed<n?this.fed+1:key,n);
+    if(!back){if(this.fed>=n && this.fed<n+6) this.feed(this.fed+1,Math.min(end,n+6));}
+    else if(key && !this.frames.has(key-1) && !this.waiting.has(key-1)) this.feed(before,key-1);
+    let best=null;
+    for(const i of this.frames.keys()) if(best===null || Math.abs(i-n)<Math.abs(best-n)) best=i;
+    return best===null?null:{n:best,image:this.frames.get(best)};
+  }
+  close(){
+    this.closed=true;for(const f of this.frames.values()) f.close();
+    this.frames.clear();if(this.decoder && this.decoder.state!=='closed') this.decoder.close();
+  }
+}
+let clips={};
+const clip=name=>clips[name]??=new Clip(name);
+
+/* Everything in the scene is painted here, so one picture can dissolve into another without the page showing through, and the
+   plane's outline always belongs to the frame on screen. That outline puts the plane in front of the name. */
+const back=document.querySelector('#back').getContext('2d',{alpha:false}), front=document.querySelector('#front').getContext('2d'), ghost=document.createElement('canvas').getContext('2d');
+let drawn={kind:null,n:-1,count:0}, fade=0, fadeFor=1, dirty=false;
+fetch('airport/film/outline.json').then(r=>r.json()).then(o=>{outline=o;dirty=true;wakeScene();}).catch(()=>{});
+function shape(){
+  const w=upright.matches?720:1600, h=upright.matches?1280:900;
+  for(const {canvas} of [back,front,ghost]){canvas.width=w;canvas.height=h;}
+  drawn={kind:null,n:-1,count:drawn.count};fade=0;back.canvas.classList.remove('on');
+}
+function dissolve(seconds){
+  if(!drawn.kind || calm.matches) return;
+  ghost.drawImage(back.canvas,0,0);fade=fadeFor=seconds;
+}
+function draw(kind,n,image){
+  if(drawn.kind===kind && drawn.n===n && !fade && !dirty) return;
+  // The roll-in ends where the loop begins, so those two need no dissolve.
+  if(drawn.kind!==kind && !(drawn.kind==='arrive' && kind==='hero' && n<3)) dissolve(drawn.kind==='hero' && kind==='flight'?.2:.35);
+  const {width:w,height:h}=back.canvas;
+  back.drawImage(image,0,0,w,h);
+  if(fade>0){back.globalAlpha=fade/fadeFor;back.drawImage(ghost.canvas,0,0);back.globalAlpha=1;}
+  back.canvas.classList.add('on');
+  front.clearRect(0,0,w,h);
+  const lines=outline?.[upright.matches?'tall':'wide'];
+  const line=+title.style.opacity===0?null:kind==='arrive'?lines?.arrive[n]||lines?.rest:kind==='flight'?lines?.flight[n]:kind==='hero'?lines?.rest:null;
+  if(line?.length){
+    front.save();front.beginPath();
+    for(let i=0;i<line.length;i+=2) front.lineTo(line[i]/2000*w,line[i+1]/2000*h);
+    front.clip();front.drawImage(back.canvas,0,0);front.restore();
+  }
+  drawn={kind,n,count:drawn.count+1};dirty=false;
+}
+// Still pictures stand in whenever a clip is missing or unwanted.
+let pictures={};
+function picture(name){
+  const url=file(name,'.jpg'), img=pictures[url]??=Object.assign(new Image(),{src:url,onload:()=>wakeScene()});
+  if(!img.complete || !img.naturalWidth) return false;
+  draw(name,-1,img);
+  return true;
+}
+
+// Your place is kept in screens, so turning a phone or resizing the window doesn't lose it.
+let place=0, tall=0;
+function keepPlace(){
+  if(document.body.classList.contains('exploring') || hero.offsetHeight!==tall) return;
+  place=scrollY/tall;
+}
+function goBack(){
+  tall=hero.offsetHeight;
+  scrollTo({top:place*tall,behavior:'instant'});
+}
+const moves=()=>!resting && !clip('flight').broken;
+const next=document.querySelector('#next'), LABEL=[fingers.matches?'Swipe up to look around':'Scroll to look around','Next: aircraft','Next: gates','Next: the whole airport','Explore the airport'];
+function layout(){
+  const away=Math.min(1,playhead/.9);
+  title.style.opacity=1-away;title.style.transform='translateY('+(-9*away)+'%)';
+  hello.style.opacity=stop?Math.max(0,1-playhead/.4):1-away;
+  hello.inert=stop>0;
+  route.classList.toggle('dark',!stop && playhead<1);
+  // The words wait until the flight has got there.
+  const there=Math.abs(playhead-WHEN[stop])<.6;
+  stops.forEach((e,i)=>e.classList.toggle('on',stop===i+1 && there));
+  dots.forEach((e,i)=>i===stop?e.setAttribute('aria-current','step'):e.removeAttribute('aria-current'));
+  next.classList.toggle('away',!there || below());
+  if(stop===1) loadBoard();
+  if(there && next.dataset.stop!==''+stop){next.dataset.stop=stop;next.firstChild.textContent=LABEL[stop];next.classList.toggle('later',stop>0 && stop<4);next.classList.toggle('in',stop===4);}
+}
+function tick(now){
+  ticking=0;
+  if(document.body.classList.contains('inside')) return;
+  const dt=Math.min(.05,(now-last)/1000||.016);last=now;layout();
+  if(watching() || document.hidden || !seen) return;
+  let again=fade>0;
+  fade=Math.max(0,fade-dt);
+  const top=!stop && playhead<.03, still=resting || clip('arrive').broken;
+  if(still?top:top || !arrived){
+    // Beside the plane. Leaving early hurries it into place first, so the flight always leaves from the same spot.
+    const name=arrived?'hero':'arrive';
+    playhead=speed=0;
+    if(still || clip(name).broken){if(!['arrive','hero'].includes(drawn.kind)) picture('hero');}
+    else if(settledIn){
+      // The beat waits for a frame that hasn't arrived yet.
+      const next=beat+dt*(top?1:4), n=Math.floor(next*FPS), f=clip(name).at(n), end=clip(name).samples?.length;
+      if(f && f.n===Math.min(n,end-1)){beat=next;draw(name,f.n,f.image);}
+      if(end && n>=end-1){beat=0;arrived=true;}
+      again=true;
+    }
+  }else{
+    const goal=WHEN[stop], gap=goal-playhead, far=Math.abs(gap);
+    if(!moves()){playhead=goal;picture(PICTURE[stop]);}
+    else{
+      const flight=clip('flight');
+      // The flight holds still while the first picture dissolves into it, and while a frame is on its way.
+      if(late>.1 || (playhead===0 && (fade>0 || drawn.kind!=='flight'))) speed=0;
+      else if(gap<-.2 && fingers.matches){dissolve(.5);playhead=goal;}
+      else if(far){
+        // It gathers speed, cruises and settles. A second scroll on the way, or one back, simply bends the same move.
+        const top=Math.max(gap<0?3.6:2.6,far*(far>5.5)), want=Math.sign(gap)*Math.min(top,Math.sqrt(7*far)+.02);
+        speed+=Math.max(-7*dt,Math.min(7*dt,want-speed));
+        const to=playhead+speed*dt;
+        if(far<.012 || (goal-to)*gap<=0){playhead=goal;speed=0;} else playhead=Math.max(0,to);
+      }
+      const n=Math.round(playhead*FPS), f=flight.at(n,gap<0 && !fingers.matches);
+      late=f && Math.abs(f.n-n)<8?0:late+dt;
+      if(!late) draw('flight',f.n,f.image);
+      else if(late>1 && picture(PICTURE[stop])) playhead=goal;   // still downloading
+      again||=playhead!==goal || !f || f.n!==Math.min(n,flight.samples.length-1);
+    }
+    layout();
+  }
+  if(again || fade>0) wakeScene();
+}
+function wakeScene(){if(!ticking) ticking=requestAnimationFrame(tick);}
+calm.addEventListener('change',()=>{resting=calm.matches;wakeScene();});
+upright.addEventListener('change',()=>{
+  // The other shape has its own clips.
+  for(const c of Object.values(clips)) c.close();
+  clips={};first.src=file('hero','.jpg');shape();wakeScene();
+});
+document.addEventListener('visibilitychange',wakeScene);
+
+/* One scroll, one swipe or one key goes to the next stop, however far it reaches. The page's own scrolling still works for
+   the scroll bar, for links and below the arrival, and always comes to rest on a stop. */
+let moved=-1e4, settle=0, held=false, lastY=scrollY, up=false;
+const below=()=>scrollY>arrival.offsetTop+4*tall+2;
+function goTo(i){
+  if(opening) return;
+  const from=stop, smooth=below() && !calm.matches;
+  stop=Math.max(0,Math.min(4,i));moved=performance.now();
+  scrollTo({top:arrival.offsetTop+stop*tall,behavior:smooth?'smooth':'instant'});
+  if(from!==stop || smooth) wakeScene();
+}
+function step(way){
+  if(opening) return;
+  if(way<0) goTo(below()?4:stop-1);
+  else if(stop<4) goTo(stop+1);
+  else if(!below()) document.querySelector('#about').scrollIntoView({behavior:calm.matches?'instant':'smooth'});
+}
+// Below the arrival the page scrolls as usual, until it is back at the top of that part.
+const free=way=>below() && (way>0 || document.querySelector('#about').getBoundingClientRect().top<-2);
+const busy=()=>watching() || !!document.querySelector('dialog[open]') || visualViewport?.scale>1.05;
+let pushed=-1e4, wheeled=0, sum=0, low=0, stepped=false;
+addEventListener('wheel',event=>{
+  if(busy() || event.ctrlKey || Math.abs(event.deltaX)>Math.abs(event.deltaY)) return;
+  const way=Math.sign(event.deltaY), size=Math.abs(event.deltaY)*(event.deltaMode?30:1), now=performance.now();
+  if(!way || free(way)) return;
+  event.preventDefault();
+  // A trackpad keeps sending movement for a second after the fingers lift. That tail only shrinks, so a new push stands out.
+  const quiet=now-wheeled>180;
+  wheeled=now;
+  if(now-pushed<850){low=size;return;}
+  if(quiet || size>low*2+8){stepped=false;sum=0;}
+  low=Math.min(low,size);
+  if(stepped) return;
+  sum+=way*size;
+  if(Math.abs(sum)>=6){stepped=true;pushed=now;low=size;step(Math.sign(sum));}
+},{passive:false});
+// Nothing stays halfway: a picture is shown whole, or the part below it is.
+function rest(){
+  clearTimeout(settle);
+  settle=setTimeout(()=>{
+    if(held || busy()) return;
+    const about=document.querySelector('#about');
+    if(!below()){if(Math.abs(screens()-stop)>.002) scrollTo({top:arrival.offsetTop+stop*tall,behavior:'instant'});}
+    else if(about.getBoundingClientRect().top>4 && scrollY<document.documentElement.scrollHeight-innerHeight-4){if(up) goTo(4);else about.scrollIntoView({behavior:calm.matches?'instant':'smooth'});}
+  },160);
+}
+addEventListener('touchstart',()=>{held=true;},{passive:true});
+for(const e of ['touchend','touchcancel']) addEventListener(e,event=>{held=event.touches.length>0;if(!held) rest();},{passive:true});
+let finger=null;
+hero.addEventListener('touchstart',event=>{finger=event.touches.length===1 && !busy()?event.touches[0].clientY:null;},{passive:true});
+hero.addEventListener('touchmove',event=>{
+  if(finger===null || event.touches.length!==1) return finger=null;
+  const way=finger-event.touches[0].clientY;
+  if(Math.abs(way)>34){finger=null;step(Math.sign(way));}
+},{passive:true});
+addEventListener('keydown',event=>{
+  if(busy() || event.altKey || event.metaKey || event.ctrlKey) return;
+  const onButton=event.target.closest?.('a,button'), way={ArrowDown:1,PageDown:1,ArrowUp:-1,PageUp:-1,' ':onButton?0:event.shiftKey?-1:1}[event.key];
+  if(!way || free(way)) return;
+  event.preventDefault();
+  if(!event.repeat) step(way);
+});
+// At the last stop it opens the airport.
+next.onclick=event=>{if(stop===4) enter(event,'field');else step(1);};
+addEventListener('scroll',()=>{
+  keepPlace();
+  if(opening || document.body.classList.contains('exploring')) return;
+  next.classList.toggle('away',below() || Math.abs(playhead-WHEN[stop])>=.6);
+  const p=screens(), to=Math.min(4,Math.round(p));
+  // Momentum from the part below stops at the last picture. It doesn't run through all of them.
+  if(to!==stop && !(performance.now()-moved<900) && !(stop===4 && fingers.matches)){stop=to;wakeScene();}
+  if(scrollY!==lastY) up=scrollY<lastY;
+  lastY=scrollY;rest();
+},{passive:true});
+addEventListener('resize',()=>{
+  if(!document.body.classList.contains('inside') && hero.offsetHeight!==tall) goBack();
+  wakeScene();
+});
+if('IntersectionObserver' in window) new IntersectionObserver(all=>{seen=all[all.length-1].isIntersecting;wakeScene();}).observe(hero);
+const settled=()=>{
+  settledIn=true;wakeScene();
+  // One download at a time, in the order they are needed.
+  if(!resting) clip('arrive').loaded.then(()=>clip('hero').loaded).then(()=>clip('flight').loaded).then(warm);
+};
+tall=hero.offsetHeight;keepPlace();first.src=file('arrive','.jpg');shape();layout();
+if(document.readyState==='complete') settled(); else addEventListener('load',settled,{once:true});
+
+dots.forEach((e,i)=>e.onclick=()=>goTo(i));
+document.querySelector('#tour').onclick=event=>{event.preventDefault();goTo(1);};
+for(const e of stops){
+  const link=e.querySelector('a'), place=e.dataset.place;
+  if(place==='field'){link.onclick=event=>{event.preventDefault();step(1);};continue;}
+  if(location.protocol!=='file:' && place!=='inside') link.href='airport/?place='+place;
+  link.addEventListener('click',event=>enter(event,place));
+}
+
+/* The flights here now, beside the words about finding one. The airport's own code supplies them, so the two always agree:
+   the recorded day while that is what the airport shows, and the airport's live board once it is switched on. */
+const board=document.querySelector('#board'), list=board.querySelector('ol'), austin=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
+let flights=null, way='arrivals', asked=false;
+function showBoard(){
+  if(!flights || opening) return;
+  const rows=flights[way].slice(0,6).map(f=>{
+    const li=document.createElement('li'), a=document.createElement('a'), b=document.createElement('b'), city=document.createElement('i'), time=document.createElement('time'), state=document.createElement('span');
+    b.append(f.number);if(f.city){city.textContent=' · '+f.city;b.append(city);}
+    time.textContent=austin.format(f.at);state.textContent=[f.status,f.gate&&'Gate '+f.gate].filter(Boolean).join(' · ');
+    a.href=destination+'?place=flight&flight='+encodeURIComponent(f.number);a.dataset.flight=f.number;a.append(b,time,state);li.append(a);
+    return li;
+  });
+  if(!rows.length){const li=document.createElement('li'),p=document.createElement('p');p.textContent='No '+way+' right now.';li.append(p);rows.push(li);}
+  // Leave the list alone when nothing has changed, and keep the keyboard's place in it when something has.
+  const html=rows.map(li=>li.outerHTML).join('');
+  if(list.dataset.now===html) return;
+  const at=list.contains(document.activeElement) && document.activeElement.dataset.flight;
+  list.dataset.now=html;list.replaceChildren(...rows);
+  if(at) [...list.querySelectorAll('a')].find(a=>a.dataset.flight===at)?.focus({preventScroll:true});
+  board.querySelector('small').textContent=flights.replay?'Dec 27, 2026 · Simulated board and gates':'AUS flight board · Austin time';
+  board.hidden=false;
+}
+async function loadBoard(){
+  if(asked || location.protocol==='file:') return;
+  asked=true;
+  try{
+    const page=new DOMParser().parseFromString(await (await fetch(destination)).text(),'text/html');
+    const sources=[...page.querySelectorAll('script[src]')].map(e=>e.getAttribute('src'));
+    window.AUS??={};
+    for(const name of ['route-data.js','replay.js','live.js']) await new Promise((onload,onerror)=>
+      document.head.append(Object.assign(document.createElement('script'),{src:new URL(sources.find(s=>s.split('?')[0]===name)||name,destination),onload,onerror})));
+    await AUS.live.flightsHere(data=>{flights=data;showBoard();},()=>{if(!flights) board.hidden=true;});
+  }catch{asked=false;}   // the search still works without it
+}
+for(const b of board.querySelectorAll('button')) b.onclick=()=>{
+  way=b.dataset.way;
+  for(const o of board.querySelectorAll('button')) o.setAttribute('aria-pressed',o===b);
+  showBoard();
+};
+list.addEventListener('click',event=>{
+  const a=event.target.closest('a');
+  if(a) enter({currentTarget:a,button:event.button,metaKey:event.metaKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,altKey:event.altKey,preventDefault:()=>event.preventDefault()},'flight',a.dataset.flight);
+});
+
+/* Building the airport holds up this page for seconds at a time, so it never starts by itself while someone may be scrolling.
+   Its files are fetched quietly once the clips are in. It is built when a hand reaches for a way in. */
+function warm(){
+  loadBoard();
+  if(viewer || resting || location.protocol==='file:') return;
+  fetch(destination,{priority:'low'}).then(r=>r.text()).then(html=>{
+    for(const e of new DOMParser().parseFromString(html,'text/html').querySelectorAll('script[src],link[rel=stylesheet],link[rel=modulepreload]'))
+      fetch(new URL(e.getAttribute('src')||e.getAttribute('href'),destination),{priority:'low'}).catch(()=>{});
+  }).catch(()=>{});
+}
+let reach=0;
+for(const e of [explore,find,next,list,...stops.slice(0,3).map(s=>s.querySelector('a'))]){
+  e.addEventListener('pointermove',()=>{if((e!==next || stop===4) && !reach && performance.now()-moved>400) reach=setTimeout(preload,120);});
+  e.addEventListener('pointerleave',()=>{clearTimeout(reach);reach=0;});
+}
+
+</script>
+</body>
+</html>

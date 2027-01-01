@@ -1,0 +1,76 @@
+/* The Flights panel (flights.js): the list, the flight or gate that was picked and the strip of gates share one place,
+   along the bottom of the view. finder.css sets where it sits. */
+#ui.one-panel { --bar: calc(54px + env(safe-area-inset-bottom)); }
+.one-panel .ui-map, .one-panel .ui-feed-btn .n, .one-panel [hidden] { display: none !important; }
+.one-panel .ui-feed, body.has-card .one-panel .ui-feed { display: flex; left: var(--gutter); width: 320px; --feed-top: 92px; }
+body.dev .one-panel .ui-feed { display: none; }
+body.has-card .one-panel .ui-feed-btn { display: none; }
+.one-panel .ui-feed-btn .next, .one-panel .grip { display: none; }
+.ui-shell { box-sizing: border-box; display: none; flex-direction: column; width: 100%; max-height: min(700px, calc(100dvh - var(--feed-top) - var(--gutter))); border-radius: 22px; overflow: hidden; color: var(--ink-2); background: linear-gradient(var(--panel-strong), var(--panel-strong)), var(--panel-strong); }   /* twice, so nothing shows through */
+.ui-feed.open .ui-shell, body.has-card .ui-shell { display: flex; }
+
+/* the list */
+.one-panel .ui-feed-panel { box-sizing: border-box; flex: 1; min-height: 0; max-height: none; flex-direction: column; padding: 14px 0 0; border-radius: 0; overflow: hidden; }
+.one-panel .ui-feed-panel.open { display: flex; }
+.one-panel .ui-feed-panel .hd { position: static; flex: none; align-items: center; margin: 0; padding: 0 10px 0 18px; background: none; }
+.one-panel .ui-feed-panel .hd b { font-size: 21px; font-weight: 500; letter-spacing: -0.02em; }
+.one-panel .ui-feed-panel .hd .ui-x { position: relative; inset: auto; width: 40px; height: 40px; margin: 0; display: grid; place-items: center; }
+.one-panel .flight-filters { flex: none; margin: 8px 14px 6px; }
+.one-panel .flight-filters button { flex: 1; min-height: 36px; font-size: 13.5px; }
+.one-panel .earlier { min-height: 32px; margin: 0 18px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.one-panel .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.one-panel .now { padding: 2px 8px 6px; }
+.one-panel .none { margin: 10px; font-size: 14px; line-height: 1.45; }
+.one-panel .flight { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; }
+.ui-feed .row.flight { min-height: 52px; padding: 6px 10px; border-radius: 12px; align-items: center; }
+.ui-feed .row.flight + .row.flight { box-shadow: 0 -1px 0 var(--line); }
+.one-panel .flight > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.one-panel .flight > span:last-child { flex: none; align-items: flex-end; }
+.one-panel .flight b { font-size: 14.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.one-panel .flight i { font-style: normal; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.one-panel .flight time { font-size: 14px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.one-panel .flight em { font-style: normal; }
+.one-panel .flight em.moving { font-weight: 600; color: var(--accent); }
+.one-panel .foot { padding: 8px 18px 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.one-panel .foot button { min-height: 28px; margin-right: 16px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.one-panel .foot small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.one-panel .foot a { color: inherit; text-decoration: underline; }
+.one-panel .foot p { margin: 0 0 4px; }
+.one-panel .ui-row > .flight { flex: 1; min-width: 0; }
+
+/* the card takes the list's place */
+.one-panel .ui-card, .one-panel .ui-card:not(.full) { position: static; flex: 1; min-height: 0; width: auto; max-height: none; border-radius: 0; background: none; box-shadow: none; overflow-y: auto; overscroll-behavior: contain; }
+.one-panel .ui-card .body { padding: 14px 18px 16px; }
+.one-panel .ui-card .top { gap: 8px; }
+.one-panel .ui-card .top em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.one-panel .ui-card .x { position: relative; inset: auto; order: 9; display: grid; place-items: center; width: 40px; height: 40px; margin: -2px -10px -2px 0; padding: 0; border-radius: 50%; color: var(--ink); }
+.one-panel .ui-card .photo-camera { order: 8; }
+.one-panel .ui-card h2 { margin: 10px 0 2px; font-size: 27px; outline: none; }
+.one-panel .ui-card .leg { margin: 0 0 10px; font-size: 16px; color: var(--ink); }
+#ui.one-panel .ui-card:not(.seating) .facts { display: grid; order: 0; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+.one-panel .ui-card .facts dd { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.one-panel .ui-card .next { margin-top: 14px; }
+.one-panel .ui-card .next button, .one-panel .ui-card .acts button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; border-radius: 999px; font-size: 14px; font-weight: 500; }
+.one-panel .ui-card .next button { font-size: 15px; font-weight: 600; color: #fff; background: var(--ink); }
+body.cinematic .one-panel .ui-card .next button { color: #2b1226; background: var(--hot); }
+.one-panel .ui-card .acts { flex-wrap: wrap; margin-top: 8px; }
+.one-panel .ui-card .acts button { flex: 1 1 130px; }
+.one-panel .ui-card.seating :is(.next, .facts, .where) { display: none; }
+.one-panel .gate-flights h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.one-panel .gate-flights .row { margin: 0 -10px; width: calc(100% + 20px); }
+
+/* the gates on one line */
+.gate-strip { flex: none; display: flex; align-items: center; gap: 18px; height: 58px; padding: 0 8px 0 40px; border-top: 1px solid var(--line); }
+.gate-strip .line { position: relative; flex: 1; height: 44px; }
+.gate-strip u { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; font-size: 12px; font-weight: 600; text-decoration: none; text-align: right; left: -28px; color: var(--ink-2); }
+.gate-strip u + u { left: auto; right: -20px; width: 12px; text-align: left; }
+.gate-strip .hall { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
+.gate-strip [data-ref] { position: absolute; box-sizing: border-box; width: 7px; height: 7px; margin-left: -3.5px; border: 1.5px solid var(--ink-3); border-radius: 50%; }
+.gate-strip .up { bottom: calc(50% + 5px); }
+.gate-strip .down { top: calc(50% + 5px); }
+.gate-strip .here { background: var(--ink-2); border-color: var(--ink-2); }
+.gate-strip .on { background: var(--accent); border-color: var(--accent); transform: scale(1.4); }
+.gate-strip b { position: absolute; top: 50%; transform: translate(-50%, -50%); min-width: 26px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; font-size: 13px; line-height: 22px; font-weight: 700; text-align: center; color: #fff; background: #b53b10; }
+.gate-strip b[hidden] { display: none; }
+.gate-strip .whole { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--ink-2); }
+.gate-strip .whole:hover { color: var(--ink); background: var(--line); }

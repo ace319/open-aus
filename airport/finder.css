@@ -1,0 +1,178 @@
+/* The one box of the public airport (finder.js): the search is the first line of the Flights panel, in both views. */
+#ui.one-panel .ui-feed { display: block; }
+#ui.one-panel .ui-shell { display: flex; width: 100%; border-radius: 24px; }
+
+/* the first line */
+#ui.one-panel .ui-search { position: static; transform: none; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: auto; min-width: 0; min-height: 0; }
+#ui.one-panel .ui-field { height: 54px; padding: 0 4px 0 18px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#ui.one-panel .ui-field input { font-size: 16px; text-overflow: ellipsis; }
+#ui.one-panel .ui-field input::placeholder { color: var(--ink-2); }
+#ui.one-panel .ui-field kbd { display: none; }
+#ui.one-panel .ui-field:focus-within { box-shadow: none; }
+#ui.one-panel .ui-shell:has(.ui-field input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+#ui.one-panel .ui-field input:focus-visible { outline: none; }
+#ui.one-panel .ui-field [data-delayed] { display: none; }   /* the header says it */
+#ui.one-panel :is(.ui-feed-btn, .box-photo, .box-dots) { position: relative; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; margin-right: 5px; padding: 0; border: 0; border-radius: 50%; color: var(--ink-2); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#ui.one-panel :is(.ui-feed-btn, .box-photo, .box-dots):is(:hover, [aria-expanded="true"].box-dots) { color: var(--ink); background: var(--line); }
+.box-dots svg, .box-photo svg { width: 22px; height: 22px; }
+#ui.one-panel .box-photo { margin-right: 0; }
+/* closed: search, the views and the dots. Open: search and an X. A card has the box to itself. */
+#ui.one-panel .ui-feed:not(.open, .in-open) .ui-feed-btn, #ui.one-panel .typing .ui-feed-btn, #ui.one-panel :is(.ui-feed.open:not(.inside), .in-open, .typing) :is(.box-views, .box-photo, .box-dots) { display: none; }
+body.has-card #ui.one-panel .ui-feed:not(.open, .inside) .ui-search { display: none; }
+#ui.one-panel :is(.ui-feed.open:not(.inside), .in-open, .typing) .ui-search { border-bottom: 1px solid var(--line); }
+
+/* what the box shows: the list, the card, the matches, or what is near you inside */
+#ui.one-panel :is(.ui-feed-panel, .ui-card, .in-panel, .gate-strip, .place-list, .ui-results) { display: none; }
+#ui.one-panel .ui-feed.open:not(.inside, .typing) .ui-feed-panel, #ui.one-panel .in-open .in-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 10px 0 0; }
+body.has-card #ui.one-panel .ui-feed:not(.open, .inside) .ui-card { display: block; }
+#ui.one-panel :is(.ui-feed.open:not(.inside), .in-open):not(.typing) .gate-strip { display: flex; }
+#ui.one-panel .typing:not(.inside) .ui-search { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); border: 0; }
+#ui.one-panel .typing:not(.inside) .ui-results { display: block; position: static; grid-column: 1 / -1; align-self: stretch; max-height: none; min-height: 0; padding: 0 8px 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; overflow-y: auto; }
+#ui.one-panel .places .scroll { display: none; }
+/* five flights and part of the next, so it is plain that the list goes on */
+#ui.one-panel .ui-feed.open:not(.places) .scroll { display: flex; flex-direction: column; max-height: 296px; }
+#ui.one-panel .ui-feed.open:not(.places) .scroll > * { flex: none; }
+#ui.one-panel .scroll > .earlier { order: 1; align-self: center; min-height: 40px; }
+#ui.one-panel .scroll > .foot { order: 2; }
+#ui.one-panel .places .place-list { max-height: 296px; }
+#ui.one-panel .places .place-list { display: block; flex: 1; min-height: 0; padding: 0 8px 8px; overflow-y: auto; }
+#ui.one-panel .typing .in-panel > :not(.in-list) { display: none; }
+
+#ui.one-panel .flight-filters { flex: none; display: flex; margin: 0 14px 6px; }
+#ui.one-panel .flight-filters button { flex: 1 1 auto; min-height: 36px; padding: 0 8px; font-size: 13.5px; white-space: nowrap; }
+#ui.one-panel .ui-hint { display: block; position: static; margin: 0; padding: 7px 18px 9px; border-top: 1px solid var(--line); opacity: 1; font-size: 12px; text-align: left; color: var(--ink-2); text-shadow: none; background: none; }
+#ui.one-panel .ui-row { display: flex; width: 100%; min-height: 50px; text-align: left; }
+#ui.one-panel .ui-group { padding: 10px 10px 2px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+
+.in-list { flex: 1; min-height: 0; padding: 0 8px 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#ui.one-panel .in-list .ui-row { padding: 6px 10px; border-radius: 12px; }
+#ui.one-panel .in-list .ui-row:is(:hover, .active) { background: var(--accent-soft); }
+.in-list .flight time { font-weight: 400 !important; }
+.in-list .flight > span:only-child { align-items: flex-start !important; }
+.in-note { flex: none; margin: 0; padding: 4px 18px 0; font-size: 14px; color: var(--ink-2); }
+#ui.one-panel .in-level { flex: none; min-height: 40px; margin: 6px 14px 4px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--line); }
+:is(.in-note, #ui.one-panel .in-level)[hidden] { display: none; }
+
+/* inside the terminal: the box stays and the rest of the aerial view steps aside */
+body.one-box.inside #ui { visibility: hidden; opacity: 1; z-index: 5; }
+body.one-box.inside #ui > :not(.ui-feed) { display: none; }
+body.one-box.inside #ui .ui-shell { visibility: visible; pointer-events: auto; }
+body.one-box :is(.walk-map, .walk-go) { display: none !important; }
+
+/* the views */
+.box-views { display: flex; margin-right: 2px; padding: 3px; border-radius: 999px; background: var(--line); }
+#ui.one-panel .box-views button { height: 38px; min-height: 0; padding: 0 14px; border: 0; border-radius: 999px; font-size: 13.5px; font-weight: 600; white-space: pre; color: var(--ink-2); background: none; }
+#ui.one-panel .box-views button[aria-pressed="true"] { color: #fff; background: var(--ink); }
+body.cinematic #ui.one-panel .box-views button[aria-pressed="true"] { color: #2b1d33; }
+
+/* the three dots */
+#ui.one-panel .ui-tools, body.one-box .walk-foot { display: none; }
+.box-menu { position: absolute; right: 0; bottom: calc(100% + 10px); box-sizing: border-box; width: 232px; padding: 8px; border-radius: 20px; color: var(--ink); background: var(--panel-strong); }
+.box-menu[hidden], .inside .box-menu .air { display: none !important; }
+body.one-box.inside #ui .box-menu { visibility: visible; pointer-events: auto; }
+.box-menu > :is(button, div) { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 14.5px; font-weight: 500; text-align: left; }
+.box-menu button:hover { background: var(--accent-soft); }
+.box-menu .zoom { padding-right: 2px; }
+.box-menu .zoom span { flex: 1; }
+.box-menu .zoom button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
+.box-menu .zoom svg { width: 18px; height: 18px; }
+.box-menu i { position: relative; width: 36px; height: 22px; border-radius: 11px; background: var(--ink-3); }
+.box-menu i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.box-menu [aria-pressed="true"] i { background: var(--accent); }
+.box-menu [aria-pressed="true"] i::after { transform: translateX(14px); }
+@media (pointer: coarse) { .box-menu .zoom { display: none; } }   /* pinch does it */
+
+/* a card is short, to leave the aircraft in view */
+#ui.one-panel .ui-card .grab { display: none; }
+#ui.one-panel .ui-card .next { gap: 8px; flex-wrap: wrap; }
+#ui.one-panel .ui-card .next button { flex: 1 1 158px; }
+#ui.one-panel .ui-card .next button[hidden],
+#ui.one-panel .ui-card .next:not(:has(button:not([hidden]))),
+#ui.one-panel .ui-card.seating :is(.readings, .aircraft-details) { display: none; }
+#ui.one-panel .readings { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); }
+#ui.one-panel .readings.interpolated:not([hidden]) { display: grid; grid-template-columns: 7.5em 1fr; align-items: center; font-variant-numeric: tabular-nums; }
+#ui.one-panel .readings.interpolated > :first-child:empty { display: none; }
+#ui.one-panel .readings.interpolated .ui-speed-info { grid-column: 1 / -1; }
+#ui.one-panel .readings .ui-speed { min-height: 32px; text-align: left; color: var(--ink); font-weight: 600; }
+#ui.one-panel .aircraft-details { order: 2; font-size: 14px; color: var(--ink-2); }
+#ui.one-panel .aircraft-details summary { cursor: pointer; padding: 10px 0 0; font-weight: 600; }
+#ui.one-panel .aircraft-details .model { display: block; margin: 6px 0 0; line-height: 1.45; }
+#ui.one-panel .in-list .ui-row:disabled { cursor: default; opacity: .75; }
+#ui.one-panel .ui-card:not(.seating) .body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; padding: 10px 18px 14px; }
+#ui.one-panel .ui-card:not(.seating) .body > * { grid-column: 1 / -1; }
+#ui.one-panel .ui-card:not(.seating) .body > :is(h2, .leg, .where) { grid-column: 1; }
+#ui.one-panel .ui-card h2 { margin: 4px 0 1px; font-size: 23px; }
+#ui.one-panel .ui-card .leg { margin: 0 0 3px; font-size: 14.5px; }
+#ui.one-panel .ui-card:not(.seating) .facts { grid-column: 2; grid-row: 2 / span 3; align-self: center; margin: 0; gap: 24px; grid-template-columns: none; grid-auto-flow: column; }
+#ui.one-panel .ui-card:not(.seating) .next { grid-column: 1 / -1; display: flex; margin-top: 12px; }
+#ui.one-panel .ui-card .next:empty { display: none; }
+#ui.one-panel .ui-card:not(.seating) .acts { flex-wrap: nowrap; margin-top: 12px; }
+
+/* It floats along the bottom, in the middle, and opens upward. */
+#ui.one-panel { --side: 24px; --up: max(var(--side), env(safe-area-inset-bottom)); }
+#ui.one-panel .ui-feed, body.has-card #ui.one-panel .ui-feed { top: auto; bottom: var(--up); left: 50%; right: auto; width: min(600px, calc(100vw - 2 * var(--side))); transform: translateX(-50%); }
+body:not(.has-card) #ui.one-panel .ui-feed:not(.open, .in-open), #ui.one-panel .inside:not(.in-open) { width: min(540px, calc(100vw - 2 * var(--side))); }
+#ui.one-panel .ui-shell, body.has-card #ui.one-panel .ui-shell { max-height: min(600px, calc(100dvh - 130px)); padding: 0; border-radius: 27px; }
+#ui.one-panel .ui-search { grid-template-columns: minmax(0, 1fr) auto auto auto; touch-action: none; }
+#ui.one-panel .ui-help { bottom: calc(var(--up) + 66px); }
+#ui.one-panel .ui-how, body.one-box .walk .walk-how { left: 50%; transform: translateX(-50%); bottom: 92px; }
+#ui.one-panel:has(.ui-feed:is(.open, .typing), .box-menu:not([hidden])) .ui-how, body.has-card #ui.one-panel .ui-how, body.one-box:has(#ui :is(.in-open, .box-menu:not([hidden]))) .walk .walk-how, body.one-box:has(#ui .in-open) .walk-step { visibility: hidden; }
+#ui.one-panel .ui-about-btn { top: var(--gutter); bottom: auto; right: var(--gutter); }
+#ui.one-panel .ui-advisory:not([hidden]) { bottom: 92px; }
+body.one-box .walk-step { bottom: 92px; }
+.ui-source { letter-spacing: 0; text-transform: none; }
+.ui-source .traffic-status { font-weight: inherit; }
+
+/* a computer: the search line stays at the bottom while the box grows above it */
+@media (min-width: 641px) {
+  #ui.one-panel .ui-search { order: 9; }
+  #ui.one-panel .ui-search > * { grid-row: 2; }
+  #ui.one-panel :is(.ui-feed.open:not(.inside), .in-open, .typing) .ui-search { border-top: 1px solid var(--line); border-bottom: 0; }
+  #ui.one-panel .typing:not(.inside) .ui-search { grid-template-rows: minmax(0, 1fr) auto; border: 0; }
+  #ui.one-panel .typing:not(.inside) .ui-results { grid-row: 1; padding-top: 10px; border-top: 0; border-bottom: 1px solid var(--line); }
+  body.one-box:has(#ui .in-open) .walk-title :is(span, .walk-level) { display: none; }   /* the open box says both */
+  #ui.one-panel .ui-card:not(.seating) .body:has(> .next:not(:empty)):has(> .acts) > .next { grid-column: 1; }
+  #ui.one-panel .ui-card:not(.seating) .body:has(> .next:not(:empty)) > .acts { grid-column: 2; }
+  #ui.one-panel .ui-card:not(.seating) .body:has(> .next:not(:empty)) > .acts button { flex: none; width: auto; padding: 0 14px; }
+}
+/* a phone on its side, or any very short window */
+@media (max-height: 560px) {
+  #ui.one-panel { --side: 14px; }
+  #ui.one-panel .ui-shell, body.has-card #ui.one-panel .ui-shell { max-height: calc(100dvh - 2 * var(--up)); }
+  #ui.one-panel .gate-strip { height: 48px; }
+  #ui.one-panel:has(.ui-feed.open) :is(.ui-about-btn, .ui-brand), body.one-box:has(#ui .in-open) .walk-title { visibility: hidden; }
+  body.one-box .walk .walk-how { display: none; }
+  .box-menu { max-height: calc(100dvh - 100px); overflow-y: auto; }
+}
+/* a phone upright */
+@media (max-width: 640px) {
+  #ui.one-panel { --side: 12px; }
+  #ui.one-panel .ui-shell, body.has-card #ui.one-panel .ui-shell { max-height: 72dvh; }
+  #ui.one-panel .ui-field { padding-left: 16px; }
+  .box-views span { display: none; }
+  #ui.one-panel .box-views button { padding: 0 7px; font-size: 13px; }
+  #ui.one-panel :is(.box-photo, .box-dots) { width: 38px; }
+  #ui.one-panel .box-dots { margin-right: 3px; }
+  #ui.one-panel .ui-help { left: 12px; right: 12px; }
+  #ui.one-panel .ui-how, #ui.one-panel .ui-advisory:not([hidden]), body.one-box .walk-step { bottom: 80px; }
+  body.one-box .walk .walk-how { bottom: 146px; }
+  #ui.one-panel .ui-card:not(.seating) .body { padding: 8px 16px 14px; column-gap: 14px; }
+  #ui.one-panel .ui-card:not(.seating) .facts { gap: 16px; }
+  #ui.one-panel .ui-card:not(.seating) .facts:has(.boards) { grid-column: 1 / -1; grid-row: auto; grid-template-columns: 1fr 1.4fr 1.4fr; margin-top: 10px; }
+  #ui.one-panel .ui-card:not(.seating) .body:has(> .next:not(:empty)) > .acts { margin-top: 8px; }
+}
+@media (max-width: 375px) {
+  #ui.one-panel .ui-solar-clock { display: none; }
+  #ui.one-panel .flight-filters { margin: 0 8px 6px; }
+  #ui.one-panel .flight-filters button { padding: 0 3px; font-size: 12.5px; }
+  #ui.one-panel .ui-field { padding-left: 12px; }
+  #ui.one-panel .box-views button { padding: 0 6px; font-size: 12.5px; }
+  #ui.one-panel :is(.box-photo, .box-dots) { width: 34px; }
+  #ui.one-panel .box-dots { margin-right: 2px; }
+}
+@media (max-width: 340px) {
+  #ui.one-panel .ui-field { padding-left: 8px; gap: 5px; }
+  #ui.one-panel .ui-field input { font-size: 16px; letter-spacing: -0.02em; }
+  #ui.one-panel .box-views button { padding: 0 5px; }
+  #ui.one-panel .ui-feed:not(.open, .in-open, .typing) .ui-field input::placeholder { color: transparent; }   /* the magnifier says it */
+}

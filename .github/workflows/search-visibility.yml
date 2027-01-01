@@ -1,0 +1,39 @@
+name: Open AUS search visibility
+on:
+  schedule:
+    - cron: '37 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  observe:
+    if: github.repository == 'ace319/open-aus' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Get short-lived read-only Search Console access
+        if: vars.GSC_PROVIDER != '' && vars.GSC_SERVICE_ACCOUNT != ''
+        id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GSC_PROVIDER }}
+          service_account: ${{ vars.GSC_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
+          create_credentials_file: false
+      - name: Check the public site and summarize findings
+        if: ${{ !cancelled() }}
+        env:
+          GSC_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          set -o pipefail
+          node tools/visitor-search.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

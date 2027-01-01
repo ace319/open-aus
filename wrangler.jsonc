@@ -1,0 +1,57 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aus-live",
+  "main": "worker/index.mjs",
+  "services": [{"binding":"OBSERVER","service":"open-aus-observer","entrypoint":"Demand"}],
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": {
+    "command": "npm run build",
+    "watch_dir": ["evidence", "airport", "plane", "vendor", "docs/images", "robots.txt", "sitemap.xml", "index.html", "graphics.js", "graphics.css", "software.js", "worker/build.mjs", "worker/entry-pages.mjs", "worker/coverage.mjs", "worker/coverage.json"]
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "force-trailing-slash",
+    // Check page hostnames while leaving large assets on the static service.
+    "run_worker_first": [
+      "/api/*", "/", "/index.html",
+      "/airport", "/airport/", "/airport/index.html",
+      "/terminal-map", "/terminal-map/", "/terminal-map/index.html",
+      "/runways", "/runways/", "/runways/index.html",
+      "/plane", "/plane/", "/plane/index.html",
+      "/evidence", "/evidence/", "/evidence/index.html"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "BOARD", "class_name": "AustinBoard" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AustinBoard"] }],
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "BOARD", "class_name": "AustinBoard" }]
+    },
+    "vars": {
+      "WEBFIDS_ENABLED": "aus-turns",
+      "FLIGHTAWARE_DAILY_LIMIT": "0",
+      "TRAFFIC_WATCH": "false",
+      "TRAFFIC_DAILY_LIMIT": "24",
+      "AVIOADSB_DAILY_LIMIT": "0",
+      "WEATHER_DAILY_LIMIT": "12",
+      "STATUS_DAILY_LIMIT": "12",
+      "ATIS_DAILY_LIMIT": "12"
+    }
+  },
+  "d1_databases": [{
+    "binding": "EVIDENCE_DB",
+    "database_name": "aus-evidence",
+    "database_id": "3177223d-b466-41e7-9570-772e85d46bec",
+    "migrations_dir": "worker/evidence-migrations"
+  }],
+  "r2_buckets": [{
+    "binding": "EVIDENCE_PHOTOS",
+    "bucket_name": "aus-evidence-private"
+  }],
+  "vars": { "ACE_REVIEW_SHA256": "c35d55f282073f1b9413f6896b719c8a1e5c64ab11a4cefbf9eae70700445329", "EVIDENCE_SITE_KEY": "0x4AAAAAAHIwN_A2CiZkMwu_", "WEBFIDS_ENABLED": "aus-turns", "FLIGHTAWARE_DAILY_LIMIT": "0", "TRAFFIC_DAILY_LIMIT": "480", "TRAFFIC_WATCH": "false", "AVIOADSB_DAILY_LIMIT": "96", "WEATHER_DAILY_LIMIT": "144", "STATUS_DAILY_LIMIT": "288", "ATIS_DAILY_LIMIT": "144" }
+}
