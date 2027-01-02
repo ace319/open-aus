@@ -191,7 +191,7 @@ Each type file in `plane/types/` says in its opening comment what was measured a
 
 ## Passenger cabins and landing gear
 
-The sample seating plans come from [Dean Dowling’s cabin model](../airport/seating.js). The layouts fit the modeled aircraft and can differ from an airline’s actual configuration.
+The sample seating plans are defined in [the aircraft seating model](../airport/seating.js). The layouts fit the modeled aircraft and may differ from an airline’s actual configuration.
 
 The [Airbus A320 aircraft characteristics guide](https://aircraft.airbus.com/sites/g/files/jlcbta126/files/2024-06/AC_A320_0624.pdf#page=93) describes the forward nose-wheel fold and inboard main gear movement. The [737 operations manual](https://toulouse747.com/wp-content/uploads/2018/12/Boeing-B737-700-800-900-Operations-Manual.pdf#page=1457) describes the exposed main wheel faces. Hinge positions, door shapes, suspension and timing are visual approximations.
 
