@@ -98,14 +98,6 @@ function pose(segment,source,A,glide){
           q.phase=q.height>0?'Final approach':'Landing roll';
           q.pitch=Math.max(q.pitch,.035);
         }
-        if(!a.height && b.height>0 && b.climb>=320 && !b.ground && a.knots>80){
-          // The first climbing fix follows rotation. Bound the lead by
-          // the observed interval and the rate at the end of the segment.
-          const lead=Math.min(dt,Math.max(1,Math.min(2,b.height/(b.climb*.00508))));
-          const lift=Math.max(0,1-(1-f)*dt/lead);
-          q.height=b.height*lift;
-          q.phase=lift?'Climbing':'Rotating';
-        }
         return q;
       }
     }
@@ -484,6 +476,19 @@ export class CombinedMovement {
         }
         const verticalLimit=Math.max(8,Math.min(38,p.speed*.27))*dt;
         p.height=prev.height+Math.max(-verticalLimit,Math.min(verticalLimit,p.height-prev.height));
+        // A new ground-to-ground segment has no pitch information. Keep
+        // lowering the nose from first contact across report boundaries.
+        if(!p.height && p.speed>12 && prev.ident===p.ident && dt<1 &&
+           p.phase!=='Takeoff roll' && p.phase!=='Rotating'){
+          const contact=prev.contact ?? (prev.height>0 && prev.phase==='Final approach' ?
+            {t,pitch:Math.max(prev.pitch,p.pitch)} : null);
+          if(contact && t-contact.t<3.5){
+            const f=(t-contact.t)/3.5;
+            p.contact=contact;
+            p.phase='Landing roll';
+            p.pitch=contact.pitch*(1-f*f*(3-2*f));
+          }
+        }
         for(const key of ['pitch','bank']){
           const rate=key==='pitch'?.085:.3;
           p[key]=prev[key]+Math.max(-rate*dt,Math.min(rate*dt,p[key]-prev[key]));
@@ -500,7 +505,7 @@ export class CombinedMovement {
         Object.assign(p,{x:prev.x,z:prev.z,yaw:prev.yaw,speed:0,phase:'Position held',heldSince:prev.heldSince??prev.t});
         mode='parked';
       }
-      if(!p.height && p.speed>12 && prev?.phase==='Landing roll' && p.phase!=='Takeoff roll')
+      if(!p.height && p.speed>12 && prev?.phase==='Landing roll' && p.phase!=='Takeoff roll' && p.phase!=='Rotating')
         p.phase='Landing roll';
       out.set(id,this.annotate({...p,id,t,mode,source},t,a?.type??l.at(-1)?.type));
     };
@@ -620,7 +625,22 @@ export function centeredFrame(frames,t,glide){
       else if(glide.paved(p.x,p.z))point=p;
       else continue;
     }
-    out.set(id,{...p,t,x:point.x,z:point.z});
+    const displayed={...p,t,x:point.x,z:point.z};
+    // The one-second delay rarely lands exactly on a render frame.
+    // Resample attitude and altitude at the same time as the position
+    // instead of repeating a height and jumping two frames on the next.
+    const f=taps[5].f;
+    if(f>0 && center<hi && p.mode!=='parked'){
+      const next=frames[center+1].poses.get(id);
+      if(p.height>0)displayed.height=p.height+f*(next.height-p.height);
+      for(const key of ['pitch','bank','speed']){
+        if(Number.isFinite(next[key]) && Number.isFinite(p[key]))
+          displayed[key]=p[key]+f*(next[key]-p[key]);
+      }
+      if(Number.isFinite(next.yaw) && Number.isFinite(p.yaw))
+        displayed.yaw=p.yaw+f*angle(next.yaw-p.yaw);
+    }
+    out.set(id,displayed);
   }
   return out;
 }

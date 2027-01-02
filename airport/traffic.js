@@ -5,6 +5,17 @@
   function smooth(x) { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); }
   const rad = Math.PI / 180;
 
+  // Main strut travel in metres and tyre speed as a fraction of ground
+  // speed. The route clock and the live renderer use the same response.
+  AUS.runwayGear = function(height,extension,landed=Infinity,lifted=Infinity){
+    if(height>0) return {
+      stroke:-0.13*smooth(height/.7)*extension,
+      roll:lifted<0?0:1-smooth(lifted/1.6)
+    };
+    const stroke=landed<2 ? 0.17*Math.sin(Math.PI*landed/0.78)*Math.exp(-1.9*landed)*(1-smooth(landed-1)) : 0;
+    return {stroke,roll:smooth(landed/.22)};
+  };
+
   /* Steering, shared by the aircraft and the pushback tug. A mapped taxiway line is a chain of short straights, and
      two taxiways often meet at a bare corner. track() gives tight corners a radius the vehicle can hold, eases the
      wheel in and out of every bend, and knows the heading at each meter. drive() then picks the speed: slow into a
@@ -348,10 +359,7 @@
       const landed=t-events.touchdown, lifted=t-events.liftoff;
       const extension=climb<0 ? Math.min(1,Math.max(0,(landed+62)/9))
         : 1-Math.min(1,Math.max(0,(lifted-1.25)/6.5));
-      const stroke=landed<0 ? -0.13*smooth(-landed/0.7) :
-        landed<2 ? 0.17*Math.sin(Math.PI*landed/0.78)*Math.exp(-1.9*landed)*(1-smooth(landed-1))
-        : -0.13*smooth(lifted/0.8)*extension;
-      const roll=landed<0 ? 0 : smooth(landed/0.22)*(1-smooth(lifted/1.6));
+      const {stroke,roll}=AUS.runwayGear(height,extension,landed,lifted);
       return { t, x, z, yaw, pitch: pitch * rad, height, speed, gear: extension===1, extension, stroke, roll, phase };
     }
     // Gate departures enter the same southbound G1 leg before the bend to G.

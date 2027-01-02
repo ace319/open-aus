@@ -401,6 +401,25 @@
     if(pose.phase==='Final approach') return pose.height<450?1:0;
     return pose.height<55 && previous!==0?1:0;
   }
+  // Retain wheel contact across report refreshes. Opening a plane halfway
+  // through its rollout must not play a second landing.
+  function gearLoad(plane,pose,now){
+    const last=plane.gearFrame;
+    plane.gearFrame=now;
+    if(last==null || now<last || now-last>1000){
+      delete plane.wheelsDownAt;
+      delete plane.wheelsUpAt;
+    }else if(plane.pose.height>0 && !pose.height && pose.phase==='Landing roll'){
+      plane.wheelsDownAt=now;
+    }else if(!plane.pose.height && pose.height>0 && pose.speed>20){
+      plane.wheelsUpAt=now;
+    }
+    if(pose.height)delete plane.wheelsDownAt;
+    else delete plane.wheelsUpAt;
+    return AUS.runwayGear(pose.height,plane.extension,
+      plane.wheelsDownAt==null?Infinity:(now-plane.wheelsDownAt)/1000,
+      plane.wheelsUpAt==null?Infinity:(now-plane.wheelsUpAt)/1000);
+  }
   function position(plane,row,kit,source='adsb.lol',glide) {
     const [x,z]=row.inferredGate?[row.stand.pos[0],row.stand.pos[2]]:kit.fromLatLon(row.lat,row.lon);
     const ground=row.alt==='ground',reported=ground?0:Math.max(1,(row.alt-542)*0.3048);
@@ -645,12 +664,15 @@
         const change=plane.gearTarget-plane.extension;
         if(change) plane.extension+=Math.sign(change)*Math.min(Math.abs(change),dt/(change>0?9:6.5));
         const moving=pose.height===0 && p.duration>0;
-        if(ctx.THREE && (change || moving || row.boardPath && pose.extension>0) && !plane.rig)
+        if(ctx.THREE && (change || moving || plane.extension>0 && (row.boardPath || pose.height<60)) && !plane.rig)
           plane.rig=window.Aircraft.gearRig(ctx.THREE,plane,ctx.software);
+        const load=plane.rig && !ctx.reduced ? (pose.stroke!=null?pose:gearLoad(plane,pose,now)) : null;
+        const stroke=load?.stroke??0;
         const direction=pose.phase==='Pushback' || p.course!=null && Math.cos(p.course-p.base.yaw)<0?-1:1;
         const travel=moving && elapsed>0?Math.hypot(pose.x-plane.pose.x,pose.z-plane.pose.z):0;
         const steer=plane.rig && window.Aircraft.taxiSteer(plane,pose.yaw-plane.pose.yaw,direction*travel,elapsed);
-        plane.rig?.update(plane.extension,direction*travel,steer,0,pitch,pitch<0.004);
+        const spin=pose.height>0 ? (pose.speed||0)*Math.min(dt,.25)*(load?.roll||0) : direction*travel*(load?.roll??1);
+        plane.rig?.update(plane.extension,spin,steer,stroke,pitch,!pose.height && pitch<0.004);
         p.done=age>=p.duration && plane.extension===plane.gearTarget;
         if(p.done && !p.buffered && p.duration && (pose.phase==='Landing roll' || p.simulated || p.stop)){
           pose.phase=p.stop || pose.phase==='Landing roll'?'Estimated stop':'Awaiting report';
@@ -696,7 +718,7 @@
         // The model points along local +X. Yaw first, then lift the nose
         // about the main axle, keeping the tyres on the runway at touchdown.
         const {group,spec}=plane, main=spec.gear.at(-1);
-        const y=pose.height+main.r-(spec.ground+main.r)*Math.cos(pitch)+(main.s-spec.origin)*Math.sin(pitch);
+        const y=pose.height+main.r-(spec.ground+main.r+stroke)*Math.cos(pitch)+(main.s-spec.origin)*Math.sin(pitch);
         group.position.set(pose.x,y,pose.z);
         group.rotation.order='YZX';
         group.rotation.x=pose.bank||0;
@@ -1232,7 +1254,7 @@
     };
   }
   AUS.live={hosted,gateRows,flightKey,pinnedFlight,unpin,flightControls,liveStatus,showReport,boardPaths,automatic,firstReport,start,model,position,routeFor,conditions,advisory,time,date,credit};
-  Object.assign(AUS.live,{reverseAmount,gearTarget});
+  Object.assign(AUS.live,{reverseAmount,gearTarget,gearLoad});
   AUS.live.replay=replay;
   // The homepage's short list of flights, from the same source as the Flights panel but without the 3D airport.
   // It leaves out flights that have gone, and a replayed day lists only those with an aircraft to open.

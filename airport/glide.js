@@ -359,6 +359,19 @@
       const f = final(row,x,z,height,(90-row.track)*Math.PI/180);
       if (f) return f.left ? Math.max(height,clearance(f.left)) : 0;
     }
+    // Between an airborne fix and a confirmed roll, measure the flare
+    // along the runway. A noisy descent rate cannot move contact before
+    // the threshold. An earlier observed contact still wins.
+    function landingPath(row,x,z,height,yaw,endX,endZ){
+      if(row.alt==='ground' || row.knots<60 || !onRunway(endX,endZ))return;
+      const f=final(row,x,z,height,yaw);
+      if(!f?.left)return;
+      const along=(px,pz)=>(px-x)*f.ux+(pz-z)*f.uz;
+      const travel=along(endX,endZ);
+      if(travel<=0 || Math.abs(f.off+(endX-x)*f.uz-(endZ-z)*f.ux)>25)return;
+      const distance=Math.min(f.left,travel), scale=height/profile(distance);
+      return (px,pz)=>scale*profile(Math.max(0,distance-along(px,pz)));
+    }
     // One metre is the viewer's pressure-altitude floor, not evidence
     // that a jet has lifted off. Keep a descending approach on its glide path.
     function runwayHeight(row,x,z,height){
@@ -367,6 +380,6 @@
       if(row.climb<0 && landingHeight(row,x,z,height)>0) return height;
       return 0;
     }
-    return { estimate, rollout, resumeLanding, join, groundPath, paved, landingHeight, runwayHeight };
+    return { estimate, rollout, resumeLanding, join, groundPath, paved, landingHeight, landingPath, runwayHeight };
   };
 })();

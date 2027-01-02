@@ -168,14 +168,17 @@ test('fast approach flares briefly, braking ends the flare',()=>{
   assert.equal(e.frame(110).get('f1').height,0);
 });
 
-test('a confirmed climb rotates near the end of a long roll interval',()=>{
-  const A={movement:{connect:()=>({buffered:true,sample:()=>({
-    x:0,z:0,yaw:0,speed:70,pitch:.06,bank:0,height:15
-  })})}};
+test('a confirmed climb rotates near the end of a long roll interval',async()=>{
+  // Use the real connector so pitch and height are driven by the same clock.
+  const A={util:{fromLatLon:()=>[420,0]}};
+  globalThis.window={AUS:A};
+  await import('../airport/movement.js');
   const e=new CombinedMovement({A});
-  e.ingest(fix(100,{x:0,knots:130}));
-  e.ingest(fix(106,{x:420,knots:150,ground:false,height:15,climb:1000}));
-  assert.equal(e.frame(108).get('f1').phase,'Rotating');
+  e.ingest(fix(100,{at:100000,x:0,alt:'ground',knots:130}));
+  e.ingest(fix(106,{at:106000,x:420,knots:150,ground:false,alt:542+15/.3048,height:15,climb:1000}));
+  const rotation=e.frame(108).get('f1');
+  assert.equal(rotation.phase,'Rotating');
+  assert.ok(rotation.pitch>0 && rotation.height===0);
   assert.equal(e.frame(111).get('f1').phase,'Climbing');
 });
 

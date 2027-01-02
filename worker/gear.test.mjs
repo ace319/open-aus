@@ -118,6 +118,29 @@ test('nose steering follows a slow bend consistently at 30, 60 and 120 fps',()=>
   near(Aircraft.taxiSteer(jet,0,0,0),angle);
   assert.equal(Aircraft.taxiSteer(jet,0,0,1/60),0);
 });
+test('live gear loads on contact only once and the wheels spin down after lift',async()=>{
+  await import('../airport/live.js');
+  const plane={extension:1};
+  function at(ms,height,phase){
+    const pose={height,phase,speed:70};
+    const load=AUS.live.gearLoad(plane,pose,ms);
+    plane.pose=pose;
+    return load;
+  }
+  assert.deepEqual(at(0,0,'Landing roll'),{stroke:0,roll:1});
+  assert.equal(at(10000,3,'Final approach').roll,0);
+  assert.deepEqual(at(10500,0,'Landing roll'),{stroke:0,roll:0});
+  const first=at(10750,0,'Landing roll');
+  assert.ok(first.stroke>.05 && first.roll===1);
+  at(11500,0,'Landing roll');
+  near(at(12500,0,'Landing roll').stroke,0);
+  assert.equal(at(30000,0,'Rotating').roll,1);
+  near(at(30100,.01,'Climbing').roll,1);
+  const spin=at(30900,2,'Climbing');
+  near(spin.roll,.5);
+  assert.ok(spin.stroke<0);
+  near(at(31800,6,'Climbing').roll,0);
+});
 test('both route directions deploy before flare, compress on contact and stow after positive climb',()=>{
   for(const north of [false,true]){
     const {sample,events}=AUS.trafficRoute(AUS.field,north);

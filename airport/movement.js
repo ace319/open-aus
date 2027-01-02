@@ -112,13 +112,19 @@
     const landing=h0>0 && !h1, departing=!h0 && h1>0;
     // Estimate the instant of contact inside a measured transition. The
     // existing runway model supplies timing when its estimate fits the fixes.
-    const down=landing ? (plan.touchdown>0 && plan.touchdown<=T ? plan.touchdown :
+    let down=landing ? (plan.touchdown>0 && plan.touchdown<=T ? plan.touchdown :
       Math.min(T,Math.max(1,h0/Math.max(2,-(a.climb||0)*.00508)))) : null;
     // The reported end rate is faster than the average over rotation.
     // When a fast roll already has a pressure fix, the next confirmed
     // climb must not postpone lift until the final seconds of the interval.
     const fastRoll=departing && a.alt!=='ground' && a.knots>=125 && b.climb>300;
-    const lift=departing ? Math.min(fastRoll?3:T,Math.max(0,T-h1/Math.max(4,(b.climb||0)*.00508))) : null;
+    // Integrate a ramp from zero vertical speed into the reported climb.
+    // Solve backwards from the first airborne height so it is reached
+    // exactly, including across a longer gap between observations.
+    const climbTime=departing?h1/Math.max(4,(b.climb||0)*.00508):0;
+    const ramp=Math.min(2,climbTime*2,T);
+    const lift=departing ? Math.min(fastRoll?3:T,Math.max(0,T-climbTime-ramp/2)) : null;
+    const rise=t=>t<ramp?t*t/(2*ramp):t-ramp/2;
     const roll=!h0 && !h1 && (prior?.phase==='Landing roll' ||
       a.knots>40 && (base.phase==='Landing roll' || vb<va-1));
     const run=!h0 && !h1 && !roll && Math.max(a.knots,b.knots)>40 && vb>va+1;
@@ -147,8 +153,29 @@
     }
     const [jx,jz]=horizontal(begin);
     const gap=prior?Math.hypot(prior.x-jx,prior.z-jz):Infinity;
-    const join=prior?.buffered && gap<Math.max(15,va*2,taxi && begin>5?(T-begin)*5:0);
+    const join=prior?.buffered && begin<T && gap<Math.max(15,va*2,taxi && begin>5?(T-begin)*5:0);
     const blend=Math.min(Math.max(6,gap/5),T-begin);
+    function displayedPosition(t){
+      const point=horizontal(t);
+      if(join){
+        const w=1-ease((t-begin)/blend);
+        point[0]+=w*(prior.x-jx);
+        point[1]+=w*(prior.z-jz);
+      }
+      return point;
+    }
+    const landingPath=landing && glide?.landingPath?.(a,base.x,base.z,h0,direction(a),x,z);
+    if(landingPath){
+      // The horizontal interpolation includes braking. Locate contact on
+      // that same curve once, so pitch and reversers follow the wheels.
+      let lo=0,hi=T;
+      for(let i=0;i<16;i++){
+        const mid=(lo+hi)/2;
+        if(landingPath(...displayedPosition(mid))>0)lo=mid;
+        else hi=mid;
+      }
+      down=hi;
+    }
     // Align attitude with the climb, retain a small nose-up angle on final
     // and rotate about the main gear during flare and rollout.
     const slope=Math.atan2(h1-h0,Math.max(D,1));
@@ -156,17 +183,18 @@
     const climbPitch=Math.max(.055,Math.min(.21,slope+.045));
     const flightPitch=approach ? .035 : h1-h0>10?climbPitch:Math.max(-.045,Math.min(.09,slope+.035));
     const rotation=Math.min(.15,Math.max(.105,climbPitch));
+    const initialPitch=departing?Math.min(.21,Math.max(rotation,Math.atan2(h1/rise(T-lift),vb)+.045)):0;
     const priorPitch=prior && (prior.buffered && Math.abs(prior.height-h0)<100 ||
       prior.height>0 && h0>0 && start-prior.t<=60000)?prior.pitch??0:null;
     const flare=landing?Math.min(2,down*.45):0;
     function sample(t){
       if(t>T && finalCoast?.touchdown!=null)
         return {...base,buffered:true,...finalCoast.at(t-T)};
-      const f=clamp(t/T),[px,pz]=horizontal(t);
-      const w=join?1-ease((t-begin)/blend):0;
-      let height=landing?h0*(1-clamp(t/down)):departing?h1*clamp((t-lift)/(T-lift)):
+      const f=clamp(t/T),[px,pz]=displayedPosition(t);
+      let height=landingPath?landingPath(px,pz):landing?h0*(1-clamp(t/down)):
+        departing?h1*rise(Math.max(0,Math.min(T,t)-lift))/rise(T-lift):
         h0+(h1-h0)*f;
-      if(landing && t>down-flare && t<down){
+      if(landing && !landingPath && t>down-flare && t<down){
         const remaining=(down-t)/flare;
         height*=remaining*(2-remaining);
       }
@@ -177,7 +205,7 @@
         departing && t>lift-3?'Rotating':run || departing?'Takeoff roll':
         speed>21?'Ground roll':speed<.25?'Stopped on ground':'Taxiing';
       const target=landing ? (.035+.035*ease((t-down+3)/3))*(1-ease((t-down)/3.5)) :
-        departing ? rotation*ease((t-lift+3)/3) : h0>0 ? flightPitch : 0;
+        departing ? rotation*ease((t-lift+3)/3)+(initialPitch-rotation)*ease((t-lift)/ramp) : h0>0 ? flightPitch : 0;
       const pitch=priorPitch==null?target:target+(priorPitch-target)*(1-ease((t-begin)/2.5));
       // Positive yaw turns toward local -Z. Positive roll lowers that wing.
       const yawRate=6*f*(1-f)*turn/T;
@@ -191,7 +219,7 @@
       const vz=dz*rate+a0*u[1]+a1*v[1]+(join?dw*(prior.z-jz):0);
       const nose=yaw0+turn*ease(f);
       const facing=nose+ease((Math.hypot(vx,vz)-15)/15)*angle(Math.atan2(-vz,vx)-nose);
-      return {...base,x:w?px+w*(prior.x-jx):px,z:w?pz+w*(prior.z-jz):pz,
+      return {...base,x:px,z:pz,
         yaw:facing,height,speed,phase,pitch,buffered:true,
         bank};
     }
