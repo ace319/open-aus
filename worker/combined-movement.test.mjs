@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CombinedMovement,callsign} from '../airport/combined-movement.mjs';
+import {CombinedMovement,DisplayMovement,callsign} from '../airport/combined-movement.mjs';
 
 const fix=(t,extra={})=>({source:'fia',id:'f1',ident:'AAL1',dir:'D',received:t,t,
   ground:true,height:0,x:t*5,z:0,knots:10,...extra});
@@ -320,4 +320,26 @@ test('a repeated flight number needs confirmed gate-out on the same airplane',()
   assert.equal(roundtrip({}).to,'DFW');
   for(const bad of [{actual:false},{trackId:'other'},{at:3100000},{gate:'25'},{type:'B738'}])
     assert.equal(roundtrip(bad),undefined);
+});
+
+test('live ticket labels can precede motion metadata without assigning a route or gate',()=>{
+  const d=new DisplayMovement();
+  const leg={ident:'DAL5005',trackId:'f1',at:100000,type:'CRJ9',city:'CVG',gate:'3'};
+  d.ingest(fix(100,{ident:'EDV5005',type:'CRJ9'}));
+  d.ingest(fix(108,{ident:'EDV5005',type:'CRJ9'}));
+  const board={source:'board',dir:'D',received:110,legs:[leg]};
+  d.ingest(board);
+  let pose;
+  for(let i=1100;i<=1140;i++)pose=d.frame(i/10).get('f1');
+  assert.equal(pose.displayTicket,'DL5005');
+  assert.equal(pose.ident,'EDV5005');
+  assert.ok(!pose.market && !pose.gate && !pose.boardAdvisory);
+  for(const bad of [{trackId:null},{trackId:'other'},{ident:'DAL5555'},{ident:'UAL5005'},{type:'B738'}]){
+    d.updateLabel({...board,legs:[{...leg,...bad}]});
+    assert.equal(d.ticket(pose,114),undefined);
+  }
+  d.updateLabel(board);
+  assert.equal(d.ticket(pose,114),'DL5005');
+  assert.equal(d.ticket({...pose,dir:'A'},114),undefined);
+  assert.equal(d.ticket(pose,201),undefined);
 });

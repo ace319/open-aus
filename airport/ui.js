@@ -19,6 +19,41 @@
    Simulated traffic and recorded FlightAware gates are separate views. */
 (function () {
   const AUS = (window.AUS = window.AUS || {});
+  // Distances are in metres. Remember an observed stand position through
+  // pushback. When joining mid-taxi, use the nearest stand as a fallback.
+  const calloutDistance = 45.72; // 150 feet
+  AUS.taxiCallout = (it, gates, now) => {
+    const p=it.motion?.pose;
+    if(!p || it.gate || it.flight.row?.inferredGate || p.height || it.flight.route?.overflight){
+      it.taxiTag=null;
+      return false;
+    }
+    let arrivalDistance;
+    if(it.flight.direction==='arrival'){
+      const ref=it.flight.row?.boardGate || it.flight.row?.boardAdvisory?.gate;
+      const stand=ref && gates.find(g=>String(g.ref)===String(ref));
+      if(stand)arrivalDistance=Math.hypot(p.x-stand.p[0],p.z-stand.p[1]);
+      if(arrivalDistance<calloutDistance){
+        it.taxiTag=null;
+        return false;
+      }
+    }
+    const tag=it.taxiTag??={};
+    const moving=p.speed>.25 && p.phase!=='Position held';
+    if(!moving && tag.until>now && p.phase==='Position held')return true;
+    const distance=arrivalDistance ?? Math.min(...gates.map(g=>Math.hypot(p.x-g.p[0],p.z-g.p[1])));
+    if(!moving){
+      if(distance<35 && p.phase==='Stopped on ground'){
+        it.taxiTag={origin:{x:p.x,z:p.z}};
+        return false;
+      }
+      return tag.until>now;
+    }
+    const travelled=arrivalDistance ?? (tag.origin?Math.hypot(p.x-tag.origin.x,p.z-tag.origin.z):distance);
+    if(!tag.until && travelled<calloutDistance)return false;
+    tag.until=now+20000;
+    return true;
+  };
   const AIRLINES = {
     ...window.AUS_PASSENGER_AIRLINES,
     skywest:{name:'SkyWest Airlines',color:'#173867',also:'SkyWest OO SKW'},
@@ -187,7 +222,7 @@
     }
     const searchable = () => items.concat(alternatives.filter(it => byId['gate-' + it.gate] && byId['gate-' + it.gate].livery !== it.livery));
     const routeText = f => f ? (f.from ? 'from ' : 'to ') + (f.city || f.from || f.to || 'unknown') : '';
-    const service = f => f.row?.partnerNumber||f.partner?.number||f.ident;
+    const service = f => f.row?.displayTicket||f.row?.partnerNumber||f.partner?.number||f.ident;
     const operated = f => 'Operated by SkyWest · '+f.partner.callsign+(hosted?'':' · '+f.partner.reason);
     const boardStops = row => row.boardOptions?.map(leg=>leg.startsWith('AUS-')?leg.slice(4):leg.slice(0,3)).join(' / ');
     const liveLabel = it => {
@@ -951,10 +986,10 @@
       const it = atGate(g.ref);
       if (it) fly(framing(it)); else flyToGate(g);
     }
-    function openFlightCard(f) {
+    function openFlightCard(f, keepView=false) {
       openCard(() => { feed.flights.take(f); return feed.flights.flightCard(null, f); }, { flight: f });
       const g = gates.find(g => g.ref === f.gate);
-      if (g) flyToGate(g);
+      if (g && !keepView) flyToGate(g);
     }
     // The buttons and the heading a Flights card shares, with or without a plane.
     function wireCard() {
@@ -1085,7 +1120,7 @@
       const estimate = it.gate === '34' ? ' · Estimated gate' : '';
       const seats = onePanel && cabinOf(it) ? seatPanel(it) : '';
       els.card.innerHTML = onePanel ? feed.flights.flightCard(it, feed.flights.choose(it, opts.entry), { seats, cockpit: ctx.cockpitView && it.spec.cockpit,
-        stats: `<p class="model">${(it.flight?.row?.market || it.flight?.partner?.number) && it.motion?.operator ? 'Operated by '+esc(it.motion.operator)+' · '+esc(it.flight.ident)+'<br>' : ''}${esc(it.spec.name)}${it.special ? ' · ' + esc(it.special) : ''}<br>${feet(len)} ft long, ${feet(span)} ft wingspan</p>` }) : `
+        stats: `<p class="model">${(it.flight?.row?.displayTicket || it.flight?.row?.market || it.flight?.partner?.number) && it.motion?.operator ? 'Operated by '+esc(it.motion.operator)+' · '+esc(it.flight.ident)+'<br>' : ''}${esc(it.spec.name)}${it.special ? ' · ' + esc(it.special) : ''}<br>${feet(len)} ft long, ${feet(span)} ft wingspan</p>` }) : `
         <div class="band" style="background:${it.airline.color}"></div><div class="grab"></div>
         <div class="body">
           <div class="top"><span class="dot" style="background:${it.airline.color}"></span><em>${esc(it.airline.name)}</em><button class="x" aria-label="Close">${svg('close')}</button></div>
@@ -1831,18 +1866,20 @@
       const it=movingItems.find(it=>it.motion===plane);
       if (!it) return;
       it.runwayTag?.remove();
+      let waiting;
       if (selected===it) {
         // The flight stays picked while its plane is between reports or has gone. The panel finds the plane again by itself.
         const f=onePanel && !transferring && feed.flights.picked;
         deselect();
-        if(f && !f.plane) openFlightCard(f);
-        if(!transferring && !(f && !f.plane && f.arrival)) home();
+        if(f && (!f.plane || f.trackId)) waiting={...f,plane:null};
+        if(!transferring && !waiting) home();
       }
       if (hovered===it) setHover(null);
       seating?.release(plane.group);
       delete byId[it.id];
       items.splice(items.indexOf(it),1);
       movingItems.splice(movingItems.indexOf(it),1);
+      if(waiting) openFlightCard(waiting,true);
       feed?.render();
       if (els.search.classList.contains('open')) renderResults();
     }
@@ -1855,6 +1892,7 @@
         it.flight=it.motion.flight;
         if(live){
           it.gate=it.flight.gate||null;
+          it.taxiVisible=it.flight.row?.interpolated && AUS.taxiCallout(it,field.gates,performance.now());
           if(it.gate) byId['gate-'+it.gate]=it;
         }
       }
@@ -2150,7 +2188,8 @@
         for(const it of movingItems){
           const p=it.motion.pose;
           const ground=p.height===0;
-          const relevant=wide && it.motion.group.visible && (taxiLabel(it) ||
+          const taxi=ground && it.taxiVisible;
+          const relevant=wide && it.motion.group.visible && (taxi || taxiLabel(it) ||
             it.flight.animating && !it.flight.route?.overflight && p.speed>20 &&
             (ground || p.height<1100 && /^(Final approach|Climbing|Landing|Airborne)/.test(p.phase)));
           const pos=relevant && screenOf(p.x,p.height+6,p.z);
@@ -2171,7 +2210,8 @@
           const ahead=screenOf(p.x+30*Math.cos(p.yaw),p.height+6,p.z-30*Math.sin(p.yaw));
           if(ahead) tag.style.setProperty('--course',Math.atan2(ahead[0]-pos[0],pos[1]-ahead[1])+'rad');
           tag.hidden=false;
-          if(tag.textContent!==it.flight.ident) tag.textContent=it.flight.ident;
+          const label=it.flight.row?.displayTicket || it.flight.row?.partnerNumber || it.flight.ident;
+          if(tag.textContent!==label) tag.textContent=label;
           tag.style.setProperty('--tag-lift',lift+'px');
           tag.style.transform='translate('+pos[0].toFixed(2)+'px,'+(pos[1]-lift).toFixed(2)+'px) translate(-50%,-145%)';
         }

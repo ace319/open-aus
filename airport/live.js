@@ -834,6 +834,7 @@
         if(!raw?.type)continue;
         const row={...raw,trackId:id,interpolated:true,boardGate:pose.gate,boardAdvisory:pose.boardAdvisory,at:now,knots:pose.speed/.514444,
           alt:pose.height>0?pose.height/.3048+542:'ground'};
+        if(pose.displayTicket)row.displayTicket=pose.displayTicket;
         if(pose.market)Object.assign(row,{ident:pose.ident,type:pose.type,market:pose.market,partnerNumber:pose.partnerNumber});
         visible.set(id,{row,pose});
         data.aircraft.push(row);
