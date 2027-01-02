@@ -8,8 +8,11 @@ const allowed=s=>/^[A-Z]{3}[0-9]{1,4}[A-Z]?$/.test(s||'')&&commercial.passenger(
 const airport=s=>s==='MPTO'?'PTY':s?.replace(/^K(?=[A-Z]{3}$)/,'');
 const direction=(a,b)=>airport(b)==='AUS'?'A':airport(a)==='AUS'?'D':null;
 
-// In-memory only. Keep the monitor's public status contract aggregate-only.
+export const boardLifetime=90000;
+// Only display is durable. A restored timetable must never recreate movement
+// events, track associations or occupied stands from a previous instance.
 export class History{
+  display={};
   fixes=[];
   boards={};
   ids=new Map();
@@ -42,20 +45,27 @@ export class History{
     const legs=boardLegs(data,now,reg=>'fia'+this.opaque('tail:'+reg,now),true).filter(e=>allowed(e.ident));
     const turns=rows.map(({registration,status,city,...r})=>({...r,
       registration:registration?this.opaque('tail:'+registration,now):''}));
-    this.boards[name]={safe,turns,event:{source:'board',received:now/1000,dir:arrival?'A':'D',legs}};
+    this.boards[name]={turns,event:{source:'board',received:now/1000,dir:arrival?'A':'D',legs}};
+    this.display[name]={at:now,rows:safe};
+    return {at:now,count:safe.length};
   }
   read([tracks,flights],now=Date.now()){
     const events=this.fixes.filter(e=>now-e.received*1000<60000);
     const observed=new Set(events.map(e=>e.id));
-    const board={asOf:now,arrivals:[],departures:[],stands:[]};
+    const board={asOf:now,arrivals:[],departures:[],stands:[],updated:{arrivals:null,departures:null}};
+    for(const name of ['arrivals','departures']){
+      const saved=this.display[name];
+      if(!Number.isFinite(saved?.at)||saved.at>now||now-saved.at>boardLifetime||!Array.isArray(saved.rows))continue;
+      board[name]=saved.rows;
+      board.updated[name]=saved.at;
+      board.asOf=Math.min(board.asOf,saved.at);
+    }
     for(const [k,b] of Object.entries(this.boards)){
-      if(now-b.event.received*1000>90000)continue;
-      board[k]=b.safe;
+      if(board.updated[k]===null)continue;
       events.push({...b.event,legs:b.event.legs.map(l=>({...l,trackId:observed.has(l.trackId)?l.trackId:null}))});
-      board.asOf=Math.min(board.asOf,b.event.received*1000);
     }
     const {arrivals,departures}=this.boards;
-    if(arrivals&&departures&&[arrivals,departures].every(b=>now-b.event.received*1000<90000)){
+    if(arrivals&&departures&&board.updated.arrivals!==null&&board.updated.departures!==null){
       board.stands=boardEvents({airport:'AUS',fetched:new Date(now).toISOString(),
         arrivals:arrivals.turns,departures:departures.turns,
         scheduledDepartures:departures.turns.filter(f=>!f.actualOut)},now,()=>null)

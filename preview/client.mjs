@@ -20,13 +20,21 @@ async function load(mode){
 function fresh(s){
   return s&&!s.schedule.reason&&s.now-s.asOf<=30000&&s.asOf<=s.now;
 }
+function viewerBoard(s){
+  const b=s.board;
+  if(b.updated)return b;
+  // During a rolling deployment the previous observer still sends one
+  // board event per successful direction, including a confirmed empty list.
+  const time=(name,dir)=>b[name].length||s.events.some(e=>e.source==='board'&&e.dir===dir)?b.asOf:null;
+  return {...b,updated:{arrivals:time('arrivals','A'),departures:time('departures','D')}};
+}
 export async function prime(){
   latest=await load('explore');
   anchor=latest.now-performance.now();
 }
 export function subscribe(fn){
   listeners.add(fn);
-  if(latest)fn(latest.board,0);
+  if(latest)fn(viewerBoard(latest),0);
   return ()=>listeners.delete(fn);
 }
 export function recover(){
@@ -66,7 +74,7 @@ export function start(ctx,present,$){
     advanceTo(now);
     lastGood=performance.now();
     latest=s;
-    board=s.board;
+    board=viewerBoard(s);
     stats.interval=s.schedule.interval;
     stats.packets++;
     for(const [k,t] of seen)if(now-t>120)seen.delete(k);
@@ -89,8 +97,10 @@ export function start(ctx,present,$){
     // Close the interval at receipt as well as at paint. Otherwise a
     // packet just before a slow frame can split an unseen gap in two.
     engine.frame(now);
-    if(board.asOf!==lastBoard){
-      lastBoard=board.asOf;
+    // The oldest timestamp can stay fixed while the other side recovers.
+    const revision=board.updated.arrivals+'/'+board.updated.departures;
+    if(revision!==lastBoard){
+      lastBoard=revision;
       for(const fn of listeners)fn(board,0);
     }
     ctx.waiting?.(false,true);

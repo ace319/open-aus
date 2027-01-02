@@ -1267,7 +1267,7 @@
         const code=route && (arrival?route.from:route.to);
         return {...e,city:e.city||(code && code!=='AUS'?AUS.routeData?.cities[code]||code:'')};
       });
-      update({replay,arrivals:list(data.arrivals,true),departures:list(data.departures,false)});
+      update({replay,updated:data.updated,arrivals:list(data.arrivals,true),departures:list(data.departures,false)});
     },error);
   };
   const REGIONAL={SKW:'OO',ENY:'MQ',JIA:'OH',EDV:'9E',ASH:'YV'};
@@ -1312,7 +1312,7 @@
     const seen=new Set(), repeated=new Set();
     for(const f of flights) { if(seen.has(f.key)) repeated.add(f.key); seen.add(f.key); }
     for(const f of flights) if(repeated.has(f.key)) f.key+='-'+f.at;
-    update({asOf:data.asOf??Date.now(),flights},shift);
+    update({asOf:data.asOf??Date.now(),updated:data.updated,flights},shift);
   },error,false,12*3600000);
   AUS.live.watchTerminal=(update,error)=>AUS.live.watchBoard(update,error,true);
   AUS.live.watchBoard=(update,error,terminal=false,ahead)=>{

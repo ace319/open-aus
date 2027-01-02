@@ -124,7 +124,9 @@
     const strip = gateStrip(esc, ref => host.pickGate(ref), host.wholeMap);
     shell.append(strip.el);
 
-    AUS.live.watchFlights(data => { flights = data.flights; asOf = data.asOf; taken = performance.now(); state = 'ready'; host.render(); },
+    let updated;
+    const updating = way => way ? updated?.[way+'s'] === null : updating('arrival') || updating('departure');
+    AUS.live.watchFlights(data => { flights = data.flights; updated = data.updated; asOf = data.asOf; taken = performance.now(); state = 'ready'; host.render(); },
       () => { if (!flights.length) state = 'failed'; host.render(); });
 
     /* Which aircraft is this flight? Several flights can share one through the day, so the number has to agree too. */
@@ -190,7 +192,7 @@
       foot.hidden = !show.length;
       earlierBtn.textContent = earlier ? 'Hide earlier flights' : `Show ${past.length} earlier flight${past.length === 1 ? '' : 's'}`;
       const rows = [...list.querySelectorAll('[data-key]')], keys = show.map(f => f.key).join();
-      if (rows.length && rows.map(r => r.dataset.key).join() !== keys && list.matches(':hover') && !changed) {
+      if (rows.length && !updating(way) && rows.map(r => r.dataset.key).join() !== keys && list.matches(':hover') && !changed) {
         // Never move a row out from under the pointer: update the words, and put the order right once it has left.
         held = true;
         for (const el of rows) { const f = [...movers, ...flights].find(f => f.key === el.dataset.key); if (f) fillRow(el, f); }
@@ -207,7 +209,8 @@
       refresh();
       gates(host.inside() || (host.cardOpen() ? card.gate || card.walk || null : null));
     }
-    const none = () => way === 'moving' ? 'Nothing is moving right now.' : `No ${way}s in the next three hours.`;
+    const none = () => way === 'moving' ? 'Nothing is moving right now.' :
+      updating(way) ? 'Updating flight information…' : `No ${way}s in the next three hours.`;
     const gates = ref => strip.update(ref => !!host.atGate(ref), ref);
     let changed = false;
     const filters = $('.flight-filters');
@@ -276,7 +279,7 @@
       return head('', 'Barbara Jordan Terminal') + `<h2 tabindex="-1">Gate ${esc(ref)}</h2>
         <div class="where">${svg('pin')}<span>${it ? 'A plane is here now' : ref === '13' ? 'Bus boarding, with no jet bridge' : 'No plane here now'}</span></div>
         <div class="next">${walk(ref)}</div>
-        <div class="gate-flights">${here ? `<h3>Here now</h3>${lines([here])}` : ''}${coming.length ? `<h3>Next at this gate</h3>${lines(coming)}` : here ? '' : '<p class="none">No flights listed here for now.</p>'}</div></div>`;
+        <div class="gate-flights">${here ? `<h3>Here now</h3>${lines([here])}` : ''}${coming.length ? `<h3>Next at this gate</h3>${lines(coming)}` : here ? '' : updating() ? '<p class="none">Updating flight information…</p>' : '<p class="none">No flights listed here for now.</p>'}</div></div>`;
     }
     /* Times, gates and status move on while a card is open. Its buttons and the visitor's place in it stay put. */
     function refresh() {
@@ -316,7 +319,7 @@
       put('.where span', whereText(it, picked));
     }
     return {
-      gates, current, soon: want => flights.filter(f => f.arrival === (want === 'arrival') && f.at < now() + LIST && !over(f)),
+      updating, gates, current, soon: want => flights.filter(f => f.arrival === (want === 'arrival') && f.at < now() + LIST && !over(f)),
       render, flightCard, gateCard, planeFor, open, whereText: it => whereText(it, picked),
       find(q) { const all = AUS.findFlights(flights.filter(f => f.at > now() - 900000), q); return [...all.filter(f => !over(f)), ...all.filter(over)]; }, row: f => ({ html: rowHTML(f), key: f.key }), rowFor: it => rowHTML(flightOf(it)),
       async byNumber(number) {   // the homepage can ask before the board has arrived

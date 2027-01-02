@@ -23,8 +23,9 @@ export function boardAudit(xml,arrival,catalog,sink,collect){
     if(f.type)routes.add(id+'/'+f.type);
   }
   if(!total)throw Error('empty');
-  sink?.board(board,arrival);
-  return {total,missingGate,unknown,exceptions,routes};
+  // Eligibility for display differs from the aircraft-model audit's total.
+  const display=sink?.board(board,arrival);
+  return {total,missingGate,unknown,exceptions,routes,display};
 }
 export async function read(url,parse,headers={}){
   try{

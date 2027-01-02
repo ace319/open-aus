@@ -12,6 +12,17 @@ await import('../airport/flights.js');
 await import('../airport/finder.js');
 const { AUS } = window, { flightName } = AUS.live;
 
+test('availability stays separate from row count for flight search and the homepage', async t => {
+  const updated = {arrivals:null, departures:123};
+  t.mock.method(AUS.live, 'watchBoard', send => send({updated, arrivals:[], departures:[]}));
+  let panel, home;
+  AUS.live.watchFlights(data => { panel = data; });
+  await AUS.live.flightsHere(data => { home = data; });
+  assert.deepEqual(panel.updated,updated);
+  assert.deepEqual(home.updated,updated);
+  assert.deepEqual(panel.flights,[]);
+});
+
 test('a new gate and delayed estimate keep the same departure across midnight', t => {
   const now = Date.parse('2026-12-30T05:10:00Z');
   const row = {ident:'WN123', to:'DEN', gateOut:'5', scheduledOut:'2026-12-30T05:30:00Z'};

@@ -821,7 +821,8 @@
           else groups.push(spots);
         }
         if (!groups.length) {
-          const msg = onePanel ? `Nothing matches “${esc(q)}”. Try a flight like Delta 1170, a city or a gate.` : live ? 'No matching aircraft in the current view.' : snapshot ? `No plotted flight matches “${esc(q)}” in this snapshot.`
+          const msg = onePanel && feed.flights.updating() ? 'Updating flight information…' :
+            onePanel ? `Nothing matches “${esc(q)}”. Try a flight like Delta 1170, a city or a gate.` : live ? 'No matching aircraft in the current view.' : snapshot ? `No plotted flight matches “${esc(q)}” in this snapshot.`
             : FLIGHT_NO.test(q) ? 'Flight numbers are simulated. Try an airline or gate.'
             : m.way ? `No flight matches “${esc(q)}” right now. Try another city, an airline or a gate number.`
             : `Nothing matches “${esc(q)}”. Try an airline, an aircraft type like 737, or a gate number.`;
@@ -1528,7 +1529,8 @@
               const roster=movingItems.map(it=>[it.id,it.flight.ident,service(it.flight),it.gate,
                 it.flight.direction,it.flight.row.outbound].join('/')).join('|');
               if(entries!==renderedBoard || roster!==renderedRoster){
-                fill(nowEl,boardRows(entries),AUS.live.replay?'No flights in this time window.':'No flights listed on the AUS board.');
+                fill(nowEl,boardRows(entries),board.updated?.[filter+'s']===null?'Updating flight information…':
+                  AUS.live.replay?'No flights in this time window.':'No flights listed on the AUS board.');
                 renderedBoard=entries;
                 renderedRoster=roster;
               }
