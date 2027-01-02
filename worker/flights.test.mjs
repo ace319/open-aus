@@ -187,3 +187,48 @@ test('an arrival shows its runway on rollout, then its assigned gate when taxiin
   assert.equal(place('Taxiing', { taxiway: 'C1' }).ref, 'C1');
   assert.equal(place('Taxiing'), null);
 });
+
+test('Moving retains a row without its model for at most 20 seconds, and drops gate arrivals',()=>{
+  const recent=new Map(),it={flight:{ident:'AAL3105',row:{trackId:'a',interpolated:true}}};
+  const describe=plane=>({name:'American 3105',number:'AA3105',city:'Miami',plane});
+  const list=(time,items,moving)=>AUS.movingRows(recent,items,moving,describe,time);
+  const [first]=list(0,[it],[it]);
+  const [gap]=list(16000,[],[]);
+  assert.equal(gap.key,first.key);
+  assert.equal(gap.city,'Miami');
+  assert.ok(gap.gap && !gap.plane);
+  assert.equal(list(17000,[it],[it]).length,1);
+  assert.equal(list(37000,[],[]).length,0);
+  list(38000,[it],[it]);
+  it.gate='12';
+  assert.equal(list(39000,[it],[]).length,0);
+});
+
+test('ground callouts start at 150 feet of pushback and survive a short stop',()=>{
+  const p={x:2,z:0,height:0,phase:'Stopped on ground',speed:0};
+  const it={motion:{pose:p},flight:{row:{}}};
+  const show=t=>AUS.taxiCallout(it,[{p:[0,0]}],t);
+  assert.equal(show(0),false);
+  Object.assign(p,{x:47.71,phase:'Pushback',speed:1});
+  assert.equal(show(1000),false);
+  p.x=47.72;
+  assert.equal(show(2000),true);
+  Object.assign(p,{x:120,phase:'Taxiing',speed:4});
+  assert.equal(show(3000),true);
+  Object.assign(p,{phase:'Position held',speed:0});
+  assert.equal(show(16000),true);
+  assert.equal(show(24000),false);
+  it.gate='12';
+  assert.equal(show(25000),false);
+});
+
+test('arrival callouts disappear within 150 feet of the assigned stand',()=>{
+  const pose={x:90,z:0,height:0,phase:'Taxiing',speed:3};
+  const it={motion:{pose},flight:{direction:'arrival',row:{boardGate:'12'}}};
+  const show=()=>AUS.taxiCallout(it,[{ref:12,p:[0,0]},{ref:14,p:[50,0]}],1000);
+  assert.equal(show(),true);
+  pose.x=45.72;
+  assert.equal(show(),true);
+  pose.x=45.71;
+  assert.equal(show(),false);
+});

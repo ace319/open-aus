@@ -9,6 +9,31 @@
   const LIST = 3 * 3600000;   // the list reaches three hours ahead, and the search as far as the board does
   const day = new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric'});
   const hour = 3600000;
+  // Bridge short gaps in live tracking only in the list. A retained row
+  // carries an identity, never a position or a reference to a retired model.
+  AUS.movingRows = (recent, items, moving, describe, time) => {
+    const rows = [], active = new Set(moving);
+    for (const it of items) {
+      const r = it.flight?.row;
+      if (!r?.interpolated || !r.trackId) continue;
+      const saved = recent.get(r.trackId);
+      if (saved && (saved.ident !== it.flight.ident || it.gate || r.inferredGate ||
+          (it.motion?.pose?.phase === 'Stopped on ground' && !it.taxiVisible && r.knots < .5))) recent.delete(r.trackId);
+    }
+    for (const it of active) {
+      const f = describe(it), r = it.flight.row;
+      if (!r?.interpolated || !r.trackId) { rows.push(f); continue; }
+      const entry = {...f, trackId:r.trackId, key:'moving-'+r.trackId};
+      rows.push(entry);
+      recent.set(r.trackId,{ident:it.flight.ident, until:time+20000, flight:{...entry, plane:null, gap:true}});
+    }
+    const ids = new Set(rows.map(f=>f.trackId));
+    for (const [id, saved] of recent) {
+      if (time >= saved.until) recent.delete(id);
+      else if (!ids.has(id) && !rows.some(f=>f.number===saved.flight.number && f.arrival===saved.flight.arrival)) rows.push(saved.flight);
+    }
+    return rows.sort((a,b)=>a.at-b.at);
+  };
   AUS.boardWindow = (flights, arrival, period, now) => {
     const recent = period === 'recent';
     const rows = flights.filter(f => {
@@ -248,6 +273,7 @@
         <span class="stand">${gate?'<span class="gate-word">Gate </span>'+esc(gate):''}</span>`;
     }
     function rowHTML(f) {
+      if (f.gap) return `<span><b>${esc(f.name)}</b><i>${esc(f.city || '')}</i></span><span><time>${esc(dated(f.at))}</time></span>`;
       const it = planeFor(f), d = doing(f, it), place = AUS.flightPlace(f, it);
       const status = way!=='moving' && timing(f).revised ? 'New time' : d.text;
       return `<span><b>${esc(f.name)}</b><i>${esc(f.city || '')}</i></span><span><time>${esc(dated(f.at))}</time><i>${place ? `${place.label} ${esc(place.ref)} · ` : ''}<em class="${d.moving ? 'moving' : ''}">${esc(status)}</em></i></span>`;
@@ -258,6 +284,7 @@
       return fillRow(el, f);
     }
     function fillRow(el, f) {
+      el.dataset.ident = f.ident;
       const it = planeFor(f), html = way==='moving' ? rowHTML(f) : boardRow(f,it);
       if (el.html !== html) {
         el.className = way==='moving' ? 'row flight' : 'row board-flight';
@@ -269,6 +296,7 @@
     const over = f => /^(Arrived|Departed)$/.test(doing(f, planeFor(f)).text) && f.at < now() || OFF.test(f.status) && f.at < now();
 
     /* The window applies only to browsing. Search always sees the full board. */
+    const recent = new Map();
     let held = false;
     list.addEventListener('pointerleave', () => { if (held) { held = false; render(); } });
     function render() {
@@ -279,13 +307,13 @@
         return pose.height>0 || doing({arrival:null},it).text!=='On the ground';
       });
       const count=$('[data-moving-count]');
-      if (count.textContent!==String(moving.length)) count.textContent=String(moving.length);
-      movers = way==='moving' ? moving.map(flightOf).sort((a,b)=>a.at-b.at) : [];
+      movers = AUS.movingRows(recent, items, moving, flightOf, performance.now());
+      if (count.textContent!==String(movers.length)) count.textContent=String(movers.length);
       const show = way==='moving' ? movers : AUS.boardWindow(flights,way==='arrival',period,now());
       periods.hidden = $('.board-head').hidden = way==='moving';
       foot.hidden = !show.length;
       const rows = [...list.querySelectorAll('[data-key]')], keys = show.map(f => f.key).join();
-      if (rows.length && !updating(way) && rows.map(r => r.dataset.key).join() !== keys && list.matches(':hover') && !changed) {
+      if (way!=='moving' && rows.length && !updating(way) && rows.map(r => r.dataset.key).join() !== keys && list.matches(':hover') && !changed) {
         // Never move a row out from under the pointer: update the words, and put the order right once it has left.
         held = true;
         for (const el of rows) { const f = [...movers, ...flights].find(f => f.key === el.dataset.key); if (f) fillRow(el, f); }
@@ -331,7 +359,7 @@
       if (list.contains(el)) lastRow = f.key;
       open(f);
     });
-    const current = f => flights.find(row => row.key === f.key) || f;
+    const current = f => movers.find(row => row.key === f.key) || flights.find(row => row.key === f.key) || f;
     function open(f) {
       f = current(f);
       const it = planeFor(f);
@@ -420,6 +448,12 @@
           planeFor(picked) !== host.selected()) return open(picked);
       if (planeless && planeFor(picked)) return open(picked);   // its plane has come into view
       const put = (sel, text) => { const n = el.querySelector(sel); if (n && n.textContent !== text) n.textContent = text; };
+      if (previous.name !== picked.name) {
+        put('h2', picked.name);
+        put('.top em', [picked.airline,picked.number].filter(Boolean).join(' · '));
+        const dot = el.querySelector('.top .dot');
+        if (dot) dot.style.background = picked.color;
+      }
       put('.leg', leg(picked));
       put('.flight-timing', cardTiming(picked));
       const it = planeless ? null : host.selected();

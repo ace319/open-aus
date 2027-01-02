@@ -81,7 +81,12 @@ export function start(ctx,present,$){
     for(const [id,e] of rows)if(now-e.t>120)rows.delete(id);
     for(const raw of s.events){
       const k=[raw.source,raw.id,raw.dir,raw.received,raw.t].join('/');
-      if(seen.has(k))continue;
+      if(seen.has(k)){
+        // A track can become visible between two snapshots of the same
+        // board. The observer then supplies the previously withheld ID.
+        if(raw.source==='board')engine.updateLabel(raw);
+        continue;
+      }
       const e={...raw,received:Math.min(now,Math.max(raw.received,engine.engine.now??0,engine.engine.last))};
       if(e.source==='fia'||e.source==='tais'){
         const [x,z]=ctx.kit.fromLatLon(e.lat,e.lon),ground=e.alt==='ground';

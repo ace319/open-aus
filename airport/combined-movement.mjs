@@ -12,6 +12,10 @@ export function regionalMatch(operating,marketed){
   return !!partners[operating.slice(0,3)]?.includes(marketed.slice(0,3)) &&
     /^\d{1,4}$/.test(operating.slice(3)) && operating.slice(3)===marketed.slice(3);
 }
+function compatibleType(operator,type,equipment){
+  if(type==='E195' && ['SKW','ENY'].includes(operator) && equipment==='E75L')return equipment;
+  return type===equipment || (type==='E75S' && equipment==='E75L') ? type : null;
+}
 const unique=items=>items.length===1?items[0]:null;
 const maxGroundHold=12; // seconds, one normal live playback window
 // A sparse taxi segment must agree with the reported speeds and direction.
@@ -216,11 +220,11 @@ export class CombinedMovement {
     const agree=key=>unique([...new Set(candidates.map(b=>b[key]))]);
     const market=agree('ident'),equipment=agree('type');
     if(market&&equipment){
-      const correction=type==='E195' && ['SKW','ENY'].includes(operator) && equipment==='E75L';
-      if(type!==equipment && !(type==='E75S'&&equipment==='E75L') && !correction){
+      const matchedType=compatibleType(operator,type,equipment);
+      if(!matchedType){
         this.models.delete(p.id);return;
       }
-      this.models.set(p.id,{at:t,ident:p.ident,market,raw:type,type:correction?equipment:type});
+      this.models.set(p.id,{at:t,ident:p.ident,market,raw:type,type:matchedType});
       p.gate=agree('gate')||null;
       p.dir=agree('dir')||p.dir;
       const city=agree('city');
@@ -527,7 +531,33 @@ export class DisplayMovement {
     this.engine=new CombinedMovement({...options,delay:playoutDelay-1});
     this.frames=[];
   }
-  ingest(event){this.engine.ingest(event)}
+  // The ticket is a display label. Do not advance the simulation clock,
+  // change the model or assign a gate from newer board observations.
+  labels=new Map();
+  updateLabel(event){
+    this.labels.set(event.dir,event);
+  }
+  ingest(event){
+    if(event.source==='board')this.updateLabel(event);
+    this.engine.ingest(event);
+  }
+  ticket(p,now){
+    if(!partners[p.ident?.slice(0,3)])return;
+    const type=this.engine.feeds.fia.get(p.id)?.findLast(r=>r.t<=p.t && r.ident===p.ident)?.type;
+    if(!type)return;
+    let match;
+    for(const [dir,event] of this.labels){
+      if((p.dir && dir!==p.dir)||now-event.received>90)continue;
+      for(const leg of event.legs){
+        if(!leg.trackId || leg.trackId!==p.id || !regionalMatch(p.ident,leg.ident) ||
+           !Number.isFinite(leg.at) || Math.abs(leg.at/1000-now)>62*60)continue;
+        if(!compatibleType(p.ident.slice(0,3),type,leg.type) ||
+           (match && (leg.ident!==match.ident || leg.type!==match.type)))return;
+        match=leg;
+      }
+    }
+    if(match)return tickets[match.ident.slice(0,3)]+match.ident.slice(3);
+  }
   get shift(){return this.engine.shift}
   frame(now){
     const frames=this.frames,t=now-this.delay;
@@ -539,7 +569,11 @@ export class DisplayMovement {
     frames.push(current);
     while(frames.length>1&&frames[1].time<=t-1)frames.shift();
     if(frames[0].time>t)return new Map();
-    return centeredFrame(frames,t,this.engine.glide);
+    const result=centeredFrame(frames,t,this.engine.glide);
+    for(const p of result.values()){
+      if(!p.partnerNumber && partners[p.ident?.slice(0,3)])p.displayTicket=this.ticket(p,now);
+    }
+    return result;
   }
   // A failed projection should stop a taxi, not remove the aircraft from
   // the roster. Keep display holds separate from the observation engine:
