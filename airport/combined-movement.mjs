@@ -34,7 +34,7 @@ function aligned(a,b,c){
   const u=velocity(a,b),v=velocity(b,c),s=Math.hypot(u.vx,u.vz),t=Math.hypot(v.vx,v.vz);
   return s>.5&&t>.5&&u.vx*v.vx+u.vz*v.vz>.98*s*t&&Math.abs(s-t)<2;
 }
-function pair(list,t,shift=0,glide){
+function pair(list,t,shift=0,glide,plans){
   const j=list.findIndex(p=>p.t+shift>t);
   if(j<=0)return null;
   const a=list[j-1],b=list[j],dt=b.t-a.t;
@@ -42,11 +42,15 @@ function pair(list,t,shift=0,glide){
   // Small differences between two stationary fixes are not taxi motion.
   if(a.ground&&b.ground&&Math.max(a.knots,b.knots)<.5)return null;
   if(dt>12){
-    // Two received slow fixes may bracket the tail of a sparse ramp gap.
-    // Only join short, plausible chords on continuous pavement.
-    const d=distance(a,b);
-    if(dt>25||!a.ground||!b.ground||!a.ident||a.ident!==b.ident||
-       Math.max(a.knots,b.knots)>16||d<1||d>125||d/dt>Math.max(a.knots,b.knots)*.65+1)return null;
+    // One missed observation can also split a normal 20–30 kt taxi.
+    // Require a consistent speed and course, and check the full pavement
+    // once per pair. Never extend the path beyond the second observation.
+    const cached=plans?.get(a);
+    if(cached?.b===b && cached.straight)return {...cached,f:(t-shift-a.t)/dt};
+    const d=distance(a,b),fast=Math.max(a.knots,b.knots)>16;
+    if(dt>25||!a.ground||!b.ground||!a.ident||a.ident!==b.ident||a.type!==b.type||
+       Math.max(a.knots,b.knots)>30||d<1||d>(fast?300:125)||d/dt>Math.max(a.knots,b.knots)*.65+1)return null;
+    if(fast && (Math.abs(a.knots-b.knots)>5 || d/dt>16))return null;
     if(dt>20||d>45||Math.max(a.knots,b.knots)>15){
       const prev=list[j-2];
       const stable=prev?.ground&&prev.ident===a.ident&&a.t-prev.t<=12&&aligned(prev,a,b);
@@ -327,7 +331,7 @@ export class CombinedMovement {
     }
     const emit=(id,l,alt)=>{
       if(l.at(-1)?.t<t-60&&!alt)return;
-      let s=pair(l,t,0,this.glide),source='fia',mode='pair';
+      let s=pair(l,t,0,this.glide,this.plans),source='fia',mode='pair';
       const index=l.findLastIndex(p=>p.t<=t),a=l[index],b=l[index-1];
       if(!s && alt && !a?.ground && a?.height!==0){s=pair(alt,t,this.shift||0);source='tais'}
       // Check short taxi segments once per pair, including when both fixes
@@ -418,7 +422,7 @@ export class CombinedMovement {
             for(let n=1;n<age;n++)if(!this.glide.paved(a.x+vx*n,a.z+vz*n))return;
           }
           const x=a.x+coast*vx,z=a.z+coast*vz;
-          if(a.ground && this.glide?.paved && !this.glide.paved(x,z))return;
+          if(a.ground && this.glide?.paved && !pavedLine(this.glide,a,{x,z}))return;
           const yaw=a.ground&&speed<12&&a.heading!=null?(90-a.heading)*Math.PI/180:Math.atan2(-vz,vx);
           p={x,z,height:a.ground?0:Math.max(a.height?1:0,a.height+vh*age),speed,yaw,
             pitch:0,bank:0,phase:a.ground?(speed>21?'Ground roll':'Taxiing'):'Airborne',ident:a.ident};
@@ -525,10 +529,45 @@ export class DisplayMovement {
     const current={time:t+1,poses:this.engine.frame(now)};
     if(frames.at(-1)?.time===current.time)frames.pop();
     if(current.time-frames.at(-1)?.time>.3)frames.length=0;
+    const prev=frames.at(-1);
+    if(prev)this.keepTaxiVisible(prev,current);
     frames.push(current);
     while(frames.length>1&&frames[1].time<=t-1)frames.shift();
     if(frames[0].time>t)return new Map();
     return centeredFrame(frames,t,this.engine.glide);
+  }
+  // A failed projection should stop a taxi, not remove the aircraft from
+  // the roster. Keep display holds separate from the observation engine:
+  // they cannot refresh a fix, confirm a gate or seed another projection.
+  keepTaxiVisible(prev,current){
+    const {glide,feeds}=this.engine;
+    if(!glide?.paved)return;
+    const dt=current.time-prev.time;
+    for(const [id,last] of prev.poses){
+      if(last.height!==0 || last.source!=='fia' || !last.ident ||
+         (last.phase!=='Taxiing' && last.taxiHold==null))continue;
+      const pose=current.poses.get(id);
+      if(pose && last.taxiHold==null)continue;
+      const fix=feeds.fia.get(id)?.findLast(r=>r.t<=current.time);
+      if(!fix?.ground || fix.offPavement || fix.ident!==last.ident || fix.knots>30)continue;
+      const since=last.taxiHold??fix.t;
+      if(current.time-since>30)continue;
+      let next;
+      if(!pose){
+        next={...last,t:current.time,phase:'Position held',speed:0,mode:'parked',
+          taxiHold:since,pitch:0,bank:0};
+      }else{
+        // Ease back onto a recovered track without cutting through grass.
+        if(pose.ident!==last.ident || pose.height || pose.phase!=='Taxiing')continue;
+        const step=distance(last,pose),limit=Math.min(20,pose.speed*1.3+3)*dt;
+        if(step<=limit || step>300 || !pavedLine(glide,last,pose))continue;
+        const f=limit/step,turn=angle(pose.yaw-last.yaw);
+        next={...pose,x:last.x+f*(pose.x-last.x),z:last.z+f*(pose.z-last.z),
+          yaw:last.yaw+Math.max(-dt*.65,Math.min(dt*.65,turn)),taxiHold:since};
+      }
+      if(current.poses===this.engine.previous)current.poses=new Map(current.poses);
+      current.poses.set(id,next);
+    }
   }
 }
 

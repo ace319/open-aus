@@ -676,7 +676,8 @@
         }
         plane.doing=pose.phase;
         active ||= !p.done;
-        const note=p===plane.previewPlan?'Delayed live position':entering?(p.takeoff.replay?'Estimated departure replay · Taxiing':'Estimated position · Simulated taxi'):p.takeoff?(p.done?'Estimate held':p.takeoff.replay?'Estimated departure replay':'Estimated departure')+
+        const note=p===plane.previewPlan?
+          (pose.phase==='Position held'?'Position held · Awaiting update':'Delayed live position'):entering?(p.takeoff.replay?'Estimated departure replay · Taxiing':'Estimated position · Simulated taxi'):p.takeoff?(p.done?'Estimate held':p.takeoff.replay?'Estimated departure replay':'Estimated departure')+
           ' · '+Math.round(pose.height/0.3048)+' ft above field':
           t>0 || p.joinEnd || pose.estimatedClimb?(p.done?'Estimate held':'Estimated position')+' · +'+Math.floor(t)+' s'+
           (pose.phase==='Climbing'?' · '+Math.round(pose.height/0.3048)+' ft above field':'')

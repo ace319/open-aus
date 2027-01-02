@@ -81,3 +81,56 @@ test('live display rejects grass fixes and distinguishes stationary drift from a
     assert.equal(Math.round(p.speed*2.237),knots?1:0);
   }
 });
+
+const taxiGlide={paved:()=>true,landingHeight:()=>null,runwayHeight:(r,x,z,h)=>h};
+const taxiFix=(time,extra={})=>({...fix(base+time),ident:'AAL1847',type:'A320',
+  x:time*12,knots:23.3,...extra});
+function taxiFrames(events,seconds,glide=taxiGlide){
+  const display=new DisplayMovement({glide});
+  const poses=[];
+  let index=0;
+  for(let i=0;i<=seconds*10;i++){
+    const now=base+playoutDelay+i/10;
+    while(index<events.length&&events[index].received<=now)display.ingest(events[index++]);
+    poses.push(display.frame(now).get('flight'));
+  }
+  return poses;
+}
+
+test('a 16-second gap at taxi speed keeps the same plane through the next report',()=>{
+  // Irregular ground samples like AAL1847. The next point arrives after
+  // the display clock has passed the final short projection.
+  const path=taxiFrames([0,4,8,24,28,32,36].map(t=>
+    taxiFix(t,{received:base+(t>=24?Math.max(30,t+1):t+1)})),32);
+  assert.equal(path[160]?.phase,'Position held');
+  for(let i=11;i<path.length;i++){
+    const p=path[i];
+    assert.ok(p,'missing taxi pose at '+i/10);
+    assert.equal(p.ident,'AAL1847');
+    assert.equal(p.height,0);
+    const dx=p.x-path[i-1].x;
+    assert.ok(dx>=0&&dx<=2.1,'jump at '+i/10+': '+dx);
+  }
+  assert.equal(path.at(-1).phase,'Taxiing');
+  assert.ok(Math.abs(path.at(-1).x-32*12)<1);
+});
+
+test('taxi silence holds still on pavement, then expires from the last fix',()=>{
+  const path=taxiFrames([0,4,8].map(t=>taxiFix(t)),40);
+  const held=path[160];
+  assert.equal(held?.phase,'Position held');
+  assert.equal(held.speed,0);
+  assert.equal(path[370].x,held.x);
+  assert.equal(path[390],undefined);
+});
+
+test('a held taxi cannot extend onto grass, through a new flight or into the air',()=>{
+  const fixes=[0,4,8].map(t=>taxiFix(t));
+  const paved=taxiFrames(fixes,18,{...taxiGlide,paved:x=>x<110});
+  for(const p of paved.slice(10))assert.ok(p&&p.x<110);
+  for(const change of [{ident:'DAL100'},{ground:false,height:80,knots:150},{knots:110}]){
+    const path=taxiFrames([...fixes,taxiFix(23,change)],26);
+    assert.equal(path[170]?.phase,'Position held');
+    assert.notEqual(path[250]?.phase,'Position held');
+  }
+});
