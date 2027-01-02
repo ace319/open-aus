@@ -1,6 +1,6 @@
 # Sources
 
-Everything in the model was measured from something. This file lists what, so that work can be checked and redone.
+Use these references to check measurements and distinguish observed details from modeling estimates. See [flight data](FLIGHT-DATA.md) for live position sources and [movement replay](MOVEMENT-REPLAY.md) for the recorded day.
 None of the photographs or imagery below is in the repository: they belong to their authors and are used only as
 reference while building. Keep your own copies in `airport/ref/` or `plane/ref/`, which git ignores.
 

@@ -1,6 +1,6 @@
 # Open AUS
 
-Explore Austin-Bergstrom International Airport in 3D, from both runways to the view through the terminal windows. Explore a day of recorded aircraft movements, search the simulated flight board and walk through the concourse to find what’s near each gate.
+Explore Austin-Bergstrom International Airport in 3D, from both runways to the view through the terminal windows. Watch aircraft move across the field, search the flight board and walk through the concourse to find what’s near each gate.
 
 **[Open the airport](https://openausairport.com/airport/)** · [Take the homepage tour](https://openausairport.com/) · [Meet the project founder](https://openausairport.com/#about)
 
@@ -9,7 +9,7 @@ Open AUS is an independent, open-source project conceived and managed by [Ace Do
 ## Try Gate 14
 
 1. In the airport viewer, search for **Gate 14**. Choose **Gate 14** at the top of the results to open the gate card.
-2. Check **Next at this gate**. You may see simulated departures even when the model has no aircraft matched to the gate.
+2. Check **Next at this gate**. You may see departures even when the model has no aircraft matched to the gate.
 3. Select **Walk to Gate 14**. The view moves inside the Barbara Jordan Terminal. Search for a shop or another gate, or open the list of nearby places.
 4. Select **Airport** to return to the starting view. Choose **Runways** to see both runways from above.
 
@@ -17,9 +17,9 @@ You can also start with a flight number, airline or city. A flight can appear on
 
 ## Flight information
 
-Open AUS replays aircraft movements recorded on December 27, 2026. The replay follows Austin local time and repeats daily. The flight board and gate assignments are simulated.
+Aircraft positions appear about 12 seconds behind live reports. The AUS flight board supplies departure information, and the model estimates gate occupancy. If live tracking is unavailable, a labeled replay shows movements recorded on December 27, 2026 with a simulated board and gate assignments. Confirm travel details with your airline.
 
-[How the replay works](docs/MOVEMENT-REPLAY.md)
+[How live tracking works](docs/FLIGHT-DATA.md) · [How the replay works](docs/MOVEMENT-REPLAY.md)
 
 ## Help improve the model
 
@@ -41,13 +41,13 @@ npm test
 npm run dev
 ```
 
-Open the local address Wrangler prints. The development server builds the site and runs the airport viewer and its supporting services. Press Ctrl+C to stop it.
+Open the local address Wrangler prints. The development server builds the site and runs the airport viewer and its supporting services. Local development starts with the recorded replay. Press Ctrl+C to stop the server. See [architecture](docs/ARCHITECTURE.md) and [testing](docs/TESTING.md) for more detail.
 
-To propose a change, read the [contribution guide](https://github.com/ace319/open-aus/blob/main/CONTRIBUTING.md). For a visual correction, include a reference photo or published dimensions and a screenshot of the updated model.
+To propose a change, read the [contribution guide](CONTRIBUTING.md). For a visual correction, include a reference photo or published dimensions and a screenshot of the updated model.
 
 ## Data and sources
 
-The airport layout uses data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [source notes](https://github.com/ace319/open-aus/blob/main/docs/SOURCES.md) document the photographs, measurements and references used to model the airport and aircraft.
+The airport layout uses data from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The [source notes](docs/SOURCES.md) document the photographs, measurements and references used to model the airport and aircraft.
 
 The viewer uses [three.js](https://threejs.org) for rendering and Hanken Grotesk and Instrument Serif for typography.
 

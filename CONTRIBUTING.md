@@ -22,15 +22,18 @@ We welcome contributions that improve the accuracy, functionality, performance a
 
 Start by reviewing the [README](README.md) and [open pull requests](https://github.com/ace319/open-aus/pulls).
 
-Additional technical resources
+## Technical guides
 
 - [Airport modeling guide](airport/HOWTO.md)
 - [Aircraft modeling guide](plane/HOWTO.md)
-- [Flight data and deployment](docs/CLOUDFLARE.md)
+- [Architecture](docs/ARCHITECTURE.md) and [flight data](docs/FLIGHT-DATA.md)
+- [Local tests](docs/TESTING.md) and [visual checks](docs/VISITOR-AUDIT.md)
+- [Photo references and corrections](docs/EVIDENCE.md)
 - [Reference sources](docs/SOURCES.md)
 
-### Submit a pull request
+## Submit a pull request
 
+- Create a branch from the latest main. Push it to your fork or a branch you can write to, then open a pull request against ace319/open-aus main.
 - Describe the proposed change and its purpose.
 - Include supporting references and before-and-after screenshots where relevant.
 - Identify any assumptions, limitations or dependencies.
