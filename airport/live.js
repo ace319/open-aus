@@ -853,6 +853,8 @@
         flight.row=row;
         flight.gate=row.inferredGate?row.boardGate:null;
         flight.direction=pose?.dir==='D'?'departure':pose?.dir==='A'||row.inferredGate?'arrival':undefined;
+        if(plane.partner?.airport && !flight.route && !row.boardAdvisory)
+          flight.route=routeFor(row,{},plane.partner,flight.direction);
         flight.location=row.inferredGate?'Gate '+row.boardGate:pose.runway?'Runway '+pose.runway:pose.phase;
         if(!pose){plane.doing='At gate';flight.note='AUS board';continue}
         const plan=plane.previewPlan??={plane,row:{...row,start:now},duration:86400,buffered:true};

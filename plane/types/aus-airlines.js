@@ -167,10 +167,15 @@
     // AA6189 uses one CRJ-700 for both morning legs at AUS (08:00–12:00 CST).
     const dfwTurn=digits==='6189' && at>=Date.UTC(2026,11,24) && at<Date.UTC(2027,0,1) &&
       at%86400000>=14*3600000 && at%86400000<18*3600000;
-    const entry=schedule[digits] || (dfwTurn && ['american','DFW','crj7']) ||
+    // AS3301 leaves Austin for San Diego this winter. The number moves
+    // to Pasco–Seattle in February, so limit the fallback to this leg.
+    const sanDeparture=digits==='3301' && at>=Date.UTC(2026,11,24,6) && at<Date.UTC(2027,1,10,6) &&
+      (!leg || leg==='AUS-SAN') && (!row.from || airportCode(row.from)==='AUS') &&
+      (!row.to || airportCode(row.to)==='SAN') && !row.arrival && row.dir!=='A';
+    const entry=schedule[digits] || (sanDeparture && ['alaska','SAN']) || (dfwTurn && ['american','DFW','crj7']) ||
       (at>=Date.UTC(2026,11,27,6) && at<Date.UTC(2026,11,29,6) && dec27and28[digits]);
     const airports=(leg?leg.split('-'):[row.from,row.to]).filter(Boolean).map(airportCode);
-    const inWindow=alias || (at>=Date.UTC(2026,11,24,6) && at<Date.UTC(2027,0,4,6));
+    const inWindow=alias || sanDeparture || (at>=Date.UTC(2026,11,24,6) && at<Date.UTC(2027,0,4,6));
     const scheduled=inWindow && !(row.alt>18000) && entry && (entry[2]||'e175')===type &&
       airports.every(a=>a==='AUS'||a===entry[1]) && (airports.length<2 ||
         (airports.includes('AUS') && airports.includes(entry[1]))) ? entry[0] : undefined;

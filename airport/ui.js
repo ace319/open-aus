@@ -1083,7 +1083,7 @@
       const estimate = it.gate === '34' ? ' · Estimated gate' : '';
       const seats = onePanel && cabinOf(it) ? seatPanel(it) : '';
       els.card.innerHTML = onePanel ? feed.flights.flightCard(it, feed.flights.choose(it, opts.entry), { seats, cockpit: ctx.cockpitView && it.spec.cockpit,
-        stats: `<p class="model">${it.flight?.row?.market && it.motion?.operator ? 'Operated by '+esc(it.motion.operator)+' · '+esc(it.flight.ident)+'<br>' : ''}${esc(it.spec.name)}${it.special ? ' · ' + esc(it.special) : ''}<br>${feet(len)} ft long, ${feet(span)} ft wingspan</p>` }) : `
+        stats: `<p class="model">${(it.flight?.row?.market || it.flight?.partner?.number) && it.motion?.operator ? 'Operated by '+esc(it.motion.operator)+' · '+esc(it.flight.ident)+'<br>' : ''}${esc(it.spec.name)}${it.special ? ' · ' + esc(it.special) : ''}<br>${feet(len)} ft long, ${feet(span)} ft wingspan</p>` }) : `
         <div class="band" style="background:${it.airline.color}"></div><div class="grab"></div>
         <div class="body">
           <div class="top"><span class="dot" style="background:${it.airline.color}"></span><em>${esc(it.airline.name)}</em><button class="x" aria-label="Close">${svg('close')}</button></div>

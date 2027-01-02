@@ -126,6 +126,23 @@ test('airline, projection and altitude match the given report with no assumed ga
   assert.equal(plane.flight.gate,undefined);
   assert.equal(plane.gear,true);
 });
+test('SkyWest 3301 shows Alaska on the dated Austin to San Diego E175 service without a board match',()=>{
+  const {live}=window.AUS;
+  const flight={ident:'SKW3301',type:'E75L',alt:'ground',at:Date.parse('2027-01-01T20:17:00-06:00')};
+  for(const extra of [{},{type:'E75S',alt:4300},{type:'E175',at:Date.parse('2027-02-09T20:30:00-06:00')}]){
+    const plane=live.model({...flight,...extra});
+    assert.equal(plane.livery,'alaska');
+    assert.equal(plane.partner.number,'AS3301');
+    assert.equal(live.flightName(plane.partner.number).name,'Alaska 3301');
+    assert.equal(plane.partner.callsign,'SKW3301');
+    assert.equal(plane.partner.airport,'SAN');
+    assert.equal(plane.operator,'SkyWest');
+  }
+  for(const extra of [{type:'CRJ7'},{boardLeg:'AUS-DEN'},{scheduleLeg:'SAN-AUS'},
+    {from:'SEA',to:'AUS'},{alt:31000},{paintHint:'delta'},{at:Date.parse('2027-02-11T13:00Z')}]){
+    assert.equal(live.model({...flight,...extra}).livery,'skywest');
+  }
+});
 test('weather falls back to NWS, converts units and counts both attempts',async()=>{
   const kv=store();
   const report={station:'https://api.weather.gov/stations/KAUS',timestamp:new Date(now).toISOString(),

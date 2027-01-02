@@ -290,6 +290,12 @@ paint without assigning a ticket number.
 - American Eagle — [6186, Los Angeles](https://www.flightradar24.com/data/flights/aa6186), [6506, Los Angeles](https://www.flight.info/AA6506) and [4985, Dallas–Fort Worth](https://planefinder.net/data/flight/AA4985/page/1).
 - Alaska Airlines — [3293](https://www.airnavradar.com/data/flights/AS3293), [3464](https://www.flight.info/AS3464) and [3489](https://planefinder.net/data/flight/AS3489) for San Diego.
 
+The [AS3301 timetable](https://www.flight.info/AS3301) and
+[Austin departure history](https://www.flightradar24.com/data/flights/as3301)
+identify the Austin to San Diego E175 service as Alaska Airlines, operated by
+SkyWest. The SKW3301 estimate covers December 24 through February 9, 2027.
+The next published route for that number is Pasco to Seattle.
+
 The [AA6189 schedule](https://www.flightradar24.com/data/flights/aa6189)
 shows the CRJ-700 using the same number in both directions between DFW and
 Austin. The fallback covers only the morning turnaround on December 24–31.
