@@ -32,7 +32,6 @@ export function parseBoard(xml,arrival,onEquipment){
     const f={ident,operator:ident.slice(0,2),registration:tail(r.REG),type:Object.hasOwn(equipment,r.TYP)?equipment[r.TYP]:undefined,
       city:r.city,status:r.status,cancelled:/cancel/i.test(r.status),diverted:/divert/i.test(r.status)};
     f.type=boardType(f);
-    if(typeof onEquipment==='function')onEquipment(f.type,r.TYP);
     const match=/^(Arrived|Departed|Now) (1[0-2]|[1-9]):([0-5]\d)([AP])$/.exec(r.status);
     let actual=null,estimated=null;
     if(match && (match[1]==='Now' || arrival===(match[1]==='Arrived'))){
@@ -43,6 +42,7 @@ export function parseBoard(xml,arrival,onEquipment){
     }
     rows.push(arrival?{...f,...(/^[1-8]$/.test(r.bags)?{carousel:Number(r.bags)}:{}),from:r.CTY,to:'AUS',actualIn:actual,estimatedIn:estimated,scheduledIn:instant(scheduled),gateIn:r.gate}:
       {...f,from:'AUS',to:r.CTY,actualOut:actual,estimatedOut:estimated,gateOut:r.gate,scheduledOut:instant(scheduled)});
+    if(typeof onEquipment==='function')onEquipment(f.type,r.TYP,rows.at(-1));
   }
   if(!rows.length) throw Error('Empty board');
   return rows;
