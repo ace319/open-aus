@@ -2,6 +2,7 @@ import {History} from './stream.mjs';
 import {reserve} from './polling.mjs';
 import {DurableObject,WorkerEntrypoint} from 'cloudflare:workers';
 import {sample,record} from './audit.mjs';
+import {observation,retain} from './equipment.mjs';
 import catalog from './fleet.json';
 import {evaluate,actionable} from './findings.mjs';
 import start from './Start.java';
@@ -66,6 +67,9 @@ export class Swim extends DurableObject{
   }
 }
 export class Observer extends DurableObject{
+  async equipment(){
+    return {records:retain(await this.ctx.storage.get('equipment'))};
+  }
   history=new History();
   async snapshot(mode){
     const [schedule,faa]=await Promise.all([this.tick('viewer',mode),
@@ -96,10 +100,15 @@ export class Observer extends DurableObject{
       s.days=[s.today,...(s.days||[])].filter(Boolean).slice(0,7);
       s.today={date,samples:0,feeds:{}};
     }
-    const [results,faa]=await Promise.all([
-      sample(catalog,key,true,this.history),
+    const batch=[];
+    const [results,faa,previous]=await Promise.all([
+      sample(catalog,key,true,this.history,(code,row)=>{
+        const item=observation(code,row);
+        if(item)batch.push(item);
+      }),
       this.env.FAA.getByName('austin').health().catch(()=>this.env.SWIM_CONFIG?
-        {tais:{error:'container unavailable'},tfdm:{error:'container unavailable'}}:{})
+        {tais:{error:'container unavailable'},tfdm:{error:'container unavailable'}}:{}),
+      db.get('equipment')
     ]);
     Object.assign(results,faa);
     if(job.poll)this.remember(job.state.last,results.adsb);
@@ -111,7 +120,9 @@ export class Observer extends DurableObject{
     s.status='running';s.at=new Date(now).toISOString();s.latest=results;
     evaluate(s,now);
     s.actionable=actionable(s);
-    await this.ctx.storage.put('summary',s);
+    const equipment=retain(previous,batch,now);
+    if(batch.length||equipment.length!==(previous?.length||0))await db.put({summary:s,equipment});
+    else await db.put('summary',s);
     return job.summary;
   }
   remember(at,adsb){
@@ -137,7 +148,8 @@ export default {
     const path=new URL(req.url).pathname;
     const monitor=observer(env);
     if(path==='/check'&&req.method==='POST')await monitor.tick();
-    const result=path==='/status'&&req.method==='GET'?await monitor.status():
+    const result=path==='/equipment'&&req.method==='GET'?await monitor.equipment():
+      path==='/status'&&req.method==='GET'?await monitor.status():
       path==='/check'&&req.method==='POST'?await monitor.status():null;
     return Response.json(result,{status:result?200:404,headers:{'cache-control':'private,no-store'}});
   }

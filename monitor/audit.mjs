@@ -2,11 +2,15 @@ import {parseBoard,ausBoard} from '../worker/webfids.mjs';
 import {service} from '../worker/gates.mjs';
 import commercial from '../airport/commercial.js';
 const inc=(map,key)=>{map[key]=(map[key]||0)+1};
-export function boardAudit(xml,arrival,catalog,sink){
+export function boardAudit(xml,arrival,catalog,sink,collect){
   const unknown={},exceptions={},routes=new Set();
-  const board=parseBoard(xml,arrival,(type,code)=>{
+  const pending=[];
+  const board=parseBoard(xml,arrival,(type,code,row)=>{
     if(!type)inc(unknown,/^[A-Z0-9]{2,4}$/.test(code)?code:'other');
+    if(!type&&collect)pending.push([code,row]);
   });
+  // Capture before airline eligibility filtering, including charter-only boards.
+  for(const [code,row] of pending)collect(code,row);
   let total=0,missingGate=0;
   for(const f of board){
     const id=service(f);
@@ -32,8 +36,8 @@ export async function read(url,parse,headers={}){
     return parse(body);
   }catch{return {error:'fetch or parse'};}
 }
-export async function sample(catalog,key,board=true,sink){
-  const requests=board?ausBoard.map((url,i)=>read(url,x=>boardAudit(x,i===0,catalog,sink))):[null,null];
+export async function sample(catalog,key,board=true,sink,collect){
+  const requests=board?ausBoard.map((url,i)=>read(url,x=>boardAudit(x,i===0,catalog,sink,collect))):[null,null];
   if(key)requests.push(read('https://api.flyitalyadsb.com/v2/lat/30.1945/lon/-97.6699/dist/12',body=>{
     const data=JSON.parse(body),ac=data.ac||data.aircraft;
     if(!Array.isArray(ac))throw Error();
