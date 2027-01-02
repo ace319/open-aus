@@ -1,19 +1,11 @@
-## What this changes
+## What changed and why
 
-<!-- One or two sentences. Which aircraft or which piece of the airport? -->
+<!-- Describe the effect on visitors or contributors. -->
 
-## How it was measured
+## How you checked it
 
-<!-- The photographs, aerial pixels or published figures you worked from, with links. What did you assume? -->
+<!-- List the checks you ran and any remaining limitations. For documentation, check links and examples. -->
 
-## Pictures
+## Visual changes, if applicable
 
-<!-- Before and after renders. For anything with a position on the ground, a render laid over the aerial photo. -->
-
-## Checklist
-
-- [ ] The tester prints "no page errors" for the views I touched
-- [ ] I looked at the result from eye level as well as from above
-- [ ] No photographs, aerial imagery or model files are added to the repository
-- [ ] New reference sources are listed in `docs/SOURCES.md`
-- [ ] Draw calls and triangles stay within the budget in the relevant HOWTO
+<!-- Link public references, explain estimates and include matching before and after renders. Check the view at eye level and from above. Report draw calls and triangle counts for model changes. Keep private submissions and reference photographs out of the PR. -->

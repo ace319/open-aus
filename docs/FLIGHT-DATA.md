@@ -1,77 +1,77 @@
-# Optional FlightAware snapshot experiment
+# Flight data and aircraft movement
 
-Public traffic uses [ADS-B and AUS WebFIDS](CLOUDFLARE.md#public-traffic). These instructions cover the separate FlightAware experiment only.
+## What visitors see
 
-For Cloudflare Workers, use [the Worker secret and request budget instructions](CLOUDFLARE.md#flight-data). The instructions below cover Vercel and local development.
+The hosted viewer combines [FlyItalyADSB](https://flyitalyadsb.com/) positions ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) with the AUS WebFIDS flight board. The viewer interpolates movement about 12 seconds behind the reports. A board entry can identify a departure without locating its aircraft. Gate occupancy is an estimate. Confirm travel information with the airline.
 
-Flight status, gates and delays come from [FlightAware AeroAPI](https://flightaware.com/commercial/aeroapi/). It
-needs a key, and **the key must never be in this repository.** The repository is public, and the pages run in the
-visitor's browser, so a key written into any file here, or into page code, can be read by anyone and used on
-someone else's bill.
+1. The [public positions endpoint](../worker/positions.mjs) asks the observer for a snapshot and passes through FlyItaly and board events. FAA tracks are available only in the separate private viewer.
+2. The [browser client](../preview/client.mjs) accepts reports up to 30 seconds old. An empty fresh snapshot is valid. The [movement model](../airport/combined-movement.mjs) matches observations and smooths short gaps.
+3. The viewer switches to the [December 27 replay](MOVEMENT-REPLAY.md) during scheduled pauses or after about 16 seconds without fresh data during playback. The replay uses simulated gate assignments. When the tab sees two distinct fresh snapshots it reloads into live mode.
 
-The key lives in one of two places, never anywhere else:
+## Local development
 
-- **On your own machine**, in a file called `.env` in the repository root. Git ignores it.
-- **On the server that hosts the site**, as an environment variable. The function `api/aus-flights.js` reads it
-  there and passes FlightAware's answer to the site. The browser never sees the key.
+Run `npm run dev` and open `/airport/?flights=replay` for repeatable movement or `/airport/?flights=explore` for simulation. Localhost uses replay by default. Local mode parameters do not override the hosted viewer.
 
-## If you hold the project's key
+The local preview uses the [gate data adapter](../tools/gate-data.mjs). Run `npm run gates` for the network-free example. For local testing, `npm run gates -- --live` connects to WebFIDS and adsb.lol on demand. The local server is excluded from public assets.
 
-You are the only person who needs it. Put it into the host, not into chat:
+The offline demo binds to 127.0.0.1:8797. The [local live viewer](http://127.0.0.1:8798/) runs separately on port 8798 and includes weather, FAA advisories and D-ATIS. Visible local viewers share a board check each minute and an anonymous ADS-B check every 30 seconds. The local process caps adsb.lol at 450 attempts per rolling day. If unavailable, this personal, noncommercial viewer checks [adsb.fi](https://adsb.fi/) with [provider attribution](https://github.com/adsbfi/opendata#terms). It considers up to two hours of actual arrival events and drops an unavailable board after two minutes. Aircraft registrations stay in process memory and are replaced with temporary random IDs before rendering. Stop with Ctrl+C. Run `node tools/check-turnaround.mjs` against the local demo to exercise the change of flight number in Chrome using test data.
 
-1. If the site is not on Vercel yet, [DEPLOY.md](DEPLOY.md) walks through that first, including who should own
-   the Vercel project when the key holder and the repository owner are different people.
-2. In Vercel, open the project, then **Settings**, then **Environment Variables**.
-3. Add a variable named `FLIGHTAWARE_API_KEY` with the key as its value, for Production and Preview, and mark it
-   **Secret** so it cannot be read back.
-4. Redeploy. `https://<your site>/api/aus-flights` should now return Austin's arrivals and departures as JSON.
-   Without the key it answers "No FlightAware key is set on this server".
+## Local ADS-B reports
 
-Do not paste the key into an issue, a pull request, a commit message, a screenshot, a Teams or Slack message, or an
-AI assistant's chat. If it has been anywhere like that, create a new key in your FlightAware account and delete the
-old one.
+The following details apply to `?flights=reports` and the separate `/api/aus-traffic` path. These use different data and prediction rules from the hosted combined viewer. See [Worker services](CLOUDFLARE.md) for provider limits.
 
-## Checking Vercel configuration without a flight request
+The Live ADS-B view uses commercial aircraft position reports. A fresh airborne observation can project up to four minutes of motion using course, speed and climb. A recent runway departure with a weak or missing initial climb rate can trigger up to three minutes of estimated climb. A first airborne report must show a positive climb at flying speed close to the runway centerline for that adjustment. The card keeps reported pressure altitude separate from estimated height above the field. A runway-aligned approach can show an estimated landing and rollout. During a long interval between reports, the viewer can continue the rollout along a mapped taxiway exit. It checks braking distance, pavement and conflicts before using the exit. If no exit fits, the estimate ends with the original runway stop. Away from final approach the viewer eases a reported descent to level flight within a minute. It limits further descent below 450 meters above field elevation and preserves lower reported positions. The feed does not include landing gear state. The viewer infers gear extension from approach alignment, speed and height. If a reported aircraft or reserved path conflicts with the landing, the viewer holds the observed position.
 
-To check a Vercel deployment without making a billable query, use an HTTP HEAD request
-to `/api/aus-flights` on that deployment. With Vercel CLI access to a protected
-preview, run `vercel curl /api/aus-flights --deployment <preview-url> -- --head`.
-A 204 means the function sees a configured key. A 503 means the key is missing.
-Neither result validates the key with FlightAware. A GET request can incur charges.
+In the WebGL view, moving aircraft can taxi between reports, including gaps of three minutes. The simulation uses reported speed, direction and connected taxiway centerlines. When the track disagrees with the taxiway and the heading closely follows it, the viewer can use heading away from runways and crossings. It slows for turns, keeps reported parked aircraft in place and stops before obstructions and occupied runway entries. It can complete a runway exit already in progress. Estimates use the observation timestamp, so a visitor opening a cached report sees the same point in the simulation. The viewer limits predictions to four minutes even if the backup provider takes longer. A new report takes priority when a smooth correction would go through an obstruction or require an implausible turn. The flight card shows approximate Central times for predicted taxi holds, liftoffs and touchdowns. These times describe simulated motion and cannot confirm airport operations.
 
-## If you are contributing and want live data locally
+Shorter estimates apply when the full taxi route cannot be established. Ordinary runway movement lasts up to 14 seconds. When D-ATIS designates a runway for departures only, a moving aircraft can follow the final mapped taxiway turn onto the clear runway. The aircraft can reach that turn during a longer taxi estimate. When a new observation shows a roll or climb, the viewer uses the last displayed hold position and finishes any turn already in progress. The liftoff countdown starts at the runway edge. The aircraft finishes lining up before accelerating. A first observation already aligned within 300 meters of that threshold can start the roll immediately. A first report 900 to 1,450 meters down a departure-only runway can still start a roll when the aircraft is aligned, moving at 100 to 165 knots and shows no evidence of landing or braking. A low pressure-altitude reading can count as runway contact within the first 1,200 meters. On a shared arrival and departure runway the viewer requires prior evidence of entry. During a long gap between reports, a stopped jet within the first 300 meters and 8 meters of the centerline of a clear departure-only runway can begin an estimated roll after four seconds. This requires an aligned heading. The estimated climb continues through the next expected report, up to the four-minute limit. Aircraft stopped on taxiways, at crossings or in blocked queues wait for another report.
 
-Use your own key rather than borrowing the project's: AeroAPI's personal tier includes a small amount of free use
-each month, which is plenty for development.
+If two observations 60–240 seconds apart show a transition from near a threshold to airborne, the viewer can replay the missing turn, acceleration and rotation. The card labels this delayed animation **Estimated departure replay**. Ground traffic and estimated landings take priority. For a nearby runway-aligned observation, the initial climb estimate lasts up to 90 seconds. If a climbing aircraft has already turned away or traveled farther, the replay requires a matching active departure runway and a reachable outbound position. It climbs straight through gear retraction, then turns toward the reported position, altitude and course. If a newly reported queue occupies the entrance during a departure replay, those new tracks appear once the replay clears them. A conflict with traffic already on screen blocks the replay. These longer estimates last up to four minutes. A new report replaces the estimate.
 
-1. Create an account at FlightAware and generate an AeroAPI key from your account page.
-2. Copy `.env.example` to `.env` in the repository root and put your key after the equals sign:
-   ```
-   FLIGHTAWARE_API_KEY=your-key-here
-   ```
-3. Check it works: `node tools/check-flightaware.js`. It makes one query and prints how many flights it found.
-   It never prints the key.
-4. To run the function the way the site will, install the Vercel CLI and run `vercel dev` from the repository
-   root. It reads `.env` and serves `http://localhost:3000/api/aus-flights`.
+A new observation can ease in from the previous position along a clear path. When the same jet is still climbing ahead of its estimated departure, the viewer can smooth a forward correction of up to 12 kilometers. Other airborne corrections remain limited to 4 kilometers. The card gives the time of the report and says that movement since then is estimated. Visitors who ask for reduced motion see reported positions only. Recorded samples remain fixed. Estimated positions never connect a bridge. Aircraft may be missing when their transponders are off, the callsign is ambiguous or the airline or aircraft type is unsupported. Primary and recorded positions are from [adsb.lol](https://www.adsb.lol/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The filtered snapshot is available at `/api/aus-traffic`.
 
-Before committing, `git status` should never list `.env`. If it does, stop and check `.gitignore`.
+The Worker creates daily pseudonyms for aircraft with valid transponder addresses. The primary and backup use the same rotating key. No raw address or registration goes into the traffic cache. Aircraft without a usable address fall back to callsign matching. Airline or type changes rebuild the model.
 
-## What the function asks for, and what it costs
+Live aircraft cards, Activity, hover labels and search use [estimated routes](SOURCES.md#estimated-flight-routes) from a local flight-number lookup. The lookup adds no external requests. An arrow indicates the estimated direction. A two-way arrow means the flight number serves both directions and the current leg is unclear. A dated schedule can supply missing legs, and a confirmed board arrival can supply the origin of a matching ground report. If the other airport is unknown, the card shows the Austin endpoint when the observed movement supports it. An unknown route never supplies a city for a search.
 
-`api/aus-flights.js` asks FlightAware for one page of Austin's flights (`/airports/KAUS/flights`) and returns a
-trimmed list: flight number, airline, aircraft type and registration, origin and destination, status, delays,
-gates and times. The answer is cached for a minute, so FlightAware is asked far less often than the site is
-visited. Search on the site filters that cached list; typing never calls FlightAware.
+SkyWest flights keep their operating callsign. A supported partner flight number from the trusted board or a [dated AUS schedule match](SOURCES.md#skywest-flights-at-aus) also appears in search, Activity and the aircraft card. For a known registration and type, the Worker can return a partner paint hint without exposing the registration. Paint alone never supplies a ticket number. Conflicting or missing matches keep SkyWest branding. These checks add no upstream calls.
 
-AeroAPI bills per query. Vercel keeps its cache separately in each of its regions, so the ceiling is one query a
-minute for each region that has visitors, not one a minute in total. One region alone is about 1,440 queries a
-day, which is beyond the free allowance. Before going live, set a usage alert or limit in your FlightAware
-account, and decide whether the cache should be longer.
+### Gate turnarounds
 
-## Check the license before going public
+The Worker checks both board documents on demand alongside position providers. Visitors share a one-minute board retry interval. After two minutes without a fresh pair, the next response omits XML estimates. No background position checks run. The normal ADS-B budget and provider cooldowns still apply.
 
-AeroAPI's personal tier is licensed for personal and academic use. A public website may need a different tier.
-Read FlightAware's current terms before pointing a public deployment at a personal key.
+When position providers fail and a fresh pair is available, the traffic endpoint returns HTTP 200 with `gatesOnly: true`, `source: "Board"`, an empty `aircraft` list and candidate `stands`. The board read time supplies `asOf`. The viewer uses `nextRefresh` to check the board independently of `positionRetry`. Run `node tools/check-live-turns.mjs --gates-only` to test live XML with a synthetic position outage and no ADS-B request.
+
+On a cold start or after a long gap, a completed arrival within two hours can establish a candidate stand. The Worker requires a registration, supported service, equipment and valid gate. Actual departures and observed movement remove estimates. A unique matching scheduled departure for the same aircraft, equipment and gate can identify the next flight. A schedule alone cannot place an aircraft. Tows, gate changes, missing registrations and longer stays can make the estimate incomplete or inaccurate.
+
+ADS-B supplies motion and takes precedence at occupied stands. The viewer checks the modeled aircraft and nearby ground traffic before drawing an estimated arrival. A remembered ADS-B stop must match a stand within 24 meters and face the right way, or within 14 meters without a heading. The Worker retains these sightings for up to 14 hours while reports keep arriving. More than 12 minutes between airport reports resets that memory. A fresh board can still supply recent arrivals.
+
+Identifiers change daily. The Worker keeps the previous day's key for one more day, only to recognize an aircraft that parked before the change. Neither key leaves the Worker.
+
+Run `node tools/audit-flights.mjs airport/traffic-sample.json` to find
+missing routes, unclear directions and generic paint. Supply a saved
+`/api/aus-traffic` JSON file or pipe the response into the command without
+a file argument. This offline check uses one snapshot without previous
+movement history. It flags cases for review and cannot verify the accuracy
+of an existing city pair or livery.
+
+Traffic requests never read private FlightAware snapshots, even with a bearer credential. The local demo and the optional trusted HTTPS board support inferred occupancy. Nearby ground reports take priority.
+
+When the board is available, a moving aircraft can keep a route after leaving
+its stand. The viewer uses existing board reads to match the anonymized
+registration, equipment, time and flight number. Regional flights can match
+partner ticket numbers with the same digits. A missing registration can
+support a schedule estimate only. For multi-stop records the viewer checks
+the stop adjacent to Austin against schedule data and labels unresolved stop
+order. Route matching never assigns a gate.
+
+The [Austin D-ATIS feed](https://atis.info/api/KAUS) supplies runway context in About. Runway estimates use the direction of travel, runway geometry and mapped entrances. The viewer ignores stale broadcasts and avoids mapping equipment notices to active runways. This visualization is for illustration only.
+
+The backup for this adapter is [AvioADSB](https://avioadsb.org) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). We filter reports to nearby airline flights and remove registrations and hex addresses. The two providers have independent budgets and caches. The fallback checks the network quota at startup each UTC day. It waits for reset if exhausted. The adsb.lol secret stays on requests to that provider only. Disabling the traffic feed also disables the backup. For commercial use, review [AvioADSB’s terms](https://avioadsb.org/terms) before enabling it.
+
+About shows the KAUS weather observation and FAA status in all modes. The National Weather Service station API backs up the Aviation Weather Center. Both count toward the weather budget. Only AUS advisories trigger a banner. Weather adjusts cloud cover, visibility and windsocks while preserving the selected lighting. These views are for visualization only.
+
+In local ADS-B only mode during an outage, Activity offers an optional dated, airline-only sample. This is a filtered adsb.lol report under ODbL 1.0, available at `/airport/traffic-sample.json`. Opening it requires an explicit click and the viewer replaces it when fresh positions return. Run `node tools/check-auto.mjs` to verify recovery and `node tools/check-sample.mjs` with local Wrangler running on port 8795 to simulate an outage. Run `node tools/check-report-states.mjs` to verify the FAA banner and mobile selection with simulated data.
 
 ## Aircraft placement in the local traffic preview
 
@@ -104,8 +104,15 @@ to switch the displayed carrier. Searching for **Gate 2** shows only the current
 - The airport reported Gate 6 for [Cayman Airways](https://www.flyaustin.com/news/aus-welcomes-cayman-airways-inaugural-nonstop-service-grand-cayman-launching-carriers-only)
   and Gate 37 for [Porter](https://www.flyaustin.com/fly-aus-blog/porter-airlines-touches-down-aus-bonjour-toronto-ontario-canada)
   at their inaugurals. These are examples of gate use.
-- Gate 34 is an estimate for WestJet and Sun Country. The model uses all 36 mapped jet bridges.
-  [Gate 13](https://www.flyaustin.com/concourse-m) serves bus boarding.
+- Gate 34 is an estimate for WestJet and Sun Country. The model uses all 36 mapped jet bridges. [Gate 13](https://www.flyaustin.com/concourse-m) serves bus boarding.
+
+## Optional FlightAware snapshots
+
+The separate snapshot experiment is disabled by default. It uses a dated passenger board. It supplies no observed coordinates.
+
+- Recorded gate arrivals require a gate-in event within 90 minutes. A departure or a newer gate event supersedes the old one. Prior events only carry over between overlapping snapshots within that window. The normal 24-hour budget prevents day-old occupancy from carrying forward.
+- Estimated gate positions require a registered aircraft with a scheduled and estimated departure, an available gate, and an expected gate-out within 15 minutes. Click the aircraft for its departure estimate.
+- Taxiing flights use simulated routes and timing. The board provides status and gate information, without observed coordinates. Routes that cannot maintain separation remain searchable without a position.
 
 Changing a simulated aircraft leaves the recorded snapshot unchanged.
 

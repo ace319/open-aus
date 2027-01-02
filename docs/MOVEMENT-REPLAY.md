@@ -1,10 +1,12 @@
 # Open AUS grounds movement replay
 
-## Team review
+This recording is the fallback for [live tracking](FLIGHT-DATA.md) and a repeatable local test scene.
+
+## Open the replay
 
 On localhost, open `/airport/?flights=replay` to loop the recorded review day. Production ignores that parameter and follows `PUBLIC_TRAFFIC` in `airport/live.js`. The replay starts at the current Austin time of day and advances at normal speed. A recorded next report is already available, so there is no extra 30-second wait. At midnight the roster resets, including any aircraft in flight. The quiet hours of the recording repeat too.
 
-The 3,456 snapshots in `airport/aus-20261227.bin` are gzip JSON derived from ADSB.lol under ODbL 1.0. About links to the processed files. The temporary simulated board in `airport/board-20261227.bin` uses the same 533 ground/air transitions. Its gate times and assignments are estimates. It has no matching XML or weather.
+The 3,456 snapshots in `airport/aus-20261227.bin` are gzip JSON derived from ADSB.lol under ODbL 1.0. About links to the processed files. The simulated board in `airport/board-20261227.bin` uses the same 533 ground/air transitions. Its gate times and assignments are estimates. It has no matching XML or weather.
 
 The generator prefers observed stand matches. Otherwise it ranks gates by observed airline use, avoids conflicting stops and pairs consecutive arrival and departure legs on the same track for up to three hours. Missing gate times use eight minutes after landing or fifteen minutes before takeoff. An unpaired leg gets up to forty minutes on stand. A simulated stay is suppressed when the aircraft or either flight number is reported. Nearby observed ground aircraft also take precedence at placement. The board and simulated occupancy cards identify the simulation.
 
@@ -14,22 +16,17 @@ Transponders report altitude for a standard air pressure of 29.92 inches. On Dec
 
 The concourse and gate screens use the same estimated gate times and assignments as the activity list, including when an aircraft has no position report. The concourse shows four hours of upcoming departures, extending to the next eleven flights during quiet periods. A +1 marks departures after the replay loops at midnight. Each gate shows its earliest upcoming departure. Destination matching uses the original recorded departure time, aircraft type and outbound direction. Unresolved destinations appear as Pending after the alphabetical list.
 
-## Recording a replacement board
-
-`node tools/sample-board.mjs --day` reads both official WebFIDS feeds once per minute for 24 hours. Each successful snapshot appends sanitized cache data and candidate stands to a local `.wrangler/aus-board-<start>.ndjson` file. The adjacent status JSON records the process ID, timestamps, successes and failures. Keep the computer awake and connected. A missed minute cannot be recovered from a later request. The recorder exits automatically. Do not run a second copy for the same window.
-
-For a replacement, use ADS-B covering the same UTC window. A rolling day can span two daily archives. Match by operating flight, aircraft type, direction and time, verify ambiguous matches separately and retain gaps. The recording's local aircraft IDs cannot be joined directly to ADS-B IDs. Check coverage before switching the replay.
+## Checking the recording
 
 Choose Runways in the bottom bar to see both runways. The local Chrome checks load the recording at 09:46 Austin time and follow SWA345 while AAL2604 is landing on the opposite side of the field. They also check SWA428's climb, midnight and the absence of live API requests.
 
 ```sh
-# Regenerate only when replacing the packaged data from the local extracts
-node tools/visit-movement.mjs --export .wrangler/kaus27.ndjson .wrangler/kaus28.ndjson
-node tools/visit-movement.mjs --gate-history .wrangler/kaus27.ndjson .wrangler/kaus28.ndjson
 npm run build
 node tools/check-replay.mjs
 node tools/check-replay.mjs --mobile
 ```
+
+To regenerate the data from matching local archive extracts, use `node tools/visit-movement.mjs --export .wrangler/kaus27.ndjson .wrangler/kaus28.ndjson`. This export replaces packaged data. The checks above use the existing recording.
 
 The packaged run joined 14,540 intervals. Taxi error was 2.34 m median and 9.84 m at the 90th percentile. The fast ground figures were 5.76 m and 23.63 m. Across 250 ms samples the robot flagged 330 high-speed heading differences over roughly 20 degrees, 12 nearly flat climbing samples and four abrupt pitch changes at report boundaries. These are animation diagnostics, not observed aircraft attitudes.
 
@@ -84,7 +81,7 @@ Of the original 48 taxi corrections above 50 m, 32 crossed a callsign change and
 
 The original join metric requires a moving aircraft and a fresh incoming report. Expanding the check to every consecutive ground pair, including repeated, stopped and older reports, found 256 corrections above 50 m in 13,851 boundaries in the first delayed version. The identity and report age changes reduced this to 216. All 216 had an incoming report over five seconds old. Interpolating slow taxi segments up to late fixes and limiting onward travel to five seconds reduced that count to 90. The original prediction engine had 891 such corrections.
 
-## Startup checks
+## Historical startup measurements
 
 On a warm start Chrome showed movement immediately using two prior reports and the latest poll. With no history it allowed exploration and offered the separate simulated film. A test with a controlled clock showed no live aircraft at 25 seconds. At 30 seconds the aircraft was on approach, with the film still playing. Closing the film revealed the continuing approach. The 30-second figure assumes regular polls and excludes outages.
 

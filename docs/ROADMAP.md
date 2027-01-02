@@ -6,7 +6,7 @@ Open AUS is an independent, open-source 3D model of Austin-Bergstrom Internation
 
 - [Explore the airport](https://openausairport.com/airport/) from above, switch to a runway view or walk through the Barbara Jordan Terminal.
 - Search for Gate 14, walk to it in the model and find nearby shops and restaurants.
-- Watch aircraft movements recorded on December 27, 2026. The replay follows Austin local time and repeats daily. The flight board and gate assignments are simulated.
+- Watch [delayed live aircraft positions](FLIGHT-DATA.md) and search the AUS flight board. A labeled [replay](MOVEMENT-REPLAY.md) takes over during gaps in live coverage.
 
 ## Current priorities
 
@@ -16,7 +16,6 @@ Open AUS is an independent, open-source 3D model of Austin-Bergstrom Internation
 
 ## Future opportunities
 
-- Explore live aircraft tracking and flight information as reliable data becomes available.
 - Show how a delay or gate change affects aircraft on the ground and passengers in the terminal.
 
 ## Community participation
@@ -24,5 +23,3 @@ Open AUS is an independent, open-source 3D model of Austin-Bergstrom Internation
 [Share a photo](https://openausairport.com/evidence/) or [suggest a correction](https://openausairport.com/evidence/#kind=Correction). You can do either without a GitHub account.
 
 Developers can [report an issue](https://github.com/ace319/open-aus/issues) or [contribute code](../CONTRIBUTING.md).
-
-Ace Dowling, founder and project manager of Open AUS, reviews feedback and sets development priorities.

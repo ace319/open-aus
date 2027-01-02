@@ -1,10 +1,8 @@
 # How to build a piece of the airport
 
-This folder is one slice of Austin-Bergstrom airport, built in code: the east end of the terminal, its apron, and
-the north end of runway 18L. The scene shell, the aircraft and the shared kit exist. Each remaining part is a
-PIECE: one file in `pieces/` that adds its meshes to the scene. You are building one piece.
+The airport is built from pieces in `pieces/`. Each file adds geometry to the shared scene. The original reference area covers the east terminal, its apron and the north end of runway 18L. See [the whole field](#the-whole-field) for the surrounding airport.
 
-## The bar
+## Visual standard
 
 Look at [Bike Around NYC](https://bikearoundnyc.com/) and the pictures in
 [this write-up of it](https://tympanus.net/codrops/discover/ride-a-bike-through-new-york/). It is a browser game
@@ -50,16 +48,14 @@ from memory.
     --data-urlencode "format=json"
   ```
   Download with `https://commons.wikimedia.org/wiki/Special:FilePath/<url-encoded name>?width=1600`. Use a generic
-  User-Agent and send no personal details. Look at each picture (the Read tool shows images) before relying on it.
+  User-Agent and send no personal details. Look at each picture before relying on it.
 - **Published standards and dimensions** by web search, for anything with a standard: FAA advisory circulars for
   markings (150/5340-1), signs (150/5340-18) and lighting (150/5340-30), manufacturer sheets for equipment.
   Say in your report which figures came from a source and which you assumed.
 
 ## The contract
 
-- Write ONLY `pieces/<your piece>.js`, your reference folder `ref/<your piece>/`, and helper scripts in
-  `tools-<your piece>/`. Never run anything from a reference folder. Do NOT edit `kit.js`, `index.html`, `data.js`,
-  another piece, or anything in `../plane/`. Other people are building the other pieces in this folder right now.
+- Keep geometry in the relevant `pieces/<name>.js` file. Store reference material locally in `ref/<name>/`. Never run code from a reference folder.
 - Your file registers one object: `AUS.pieces.<name> = { label, build(ctx) }`. Add everything to `ctx.group`.
   Return `{ update(dt, time) }` only if something moves or blinks.
 - Units are meters. +x east, +z south, +y up, ground at y = 0. See `kit.js`.
@@ -77,7 +73,7 @@ from memory.
 - Words in comments and labels: US English, no em dashes, and avoid "landing", "landed" and "lands" (say arrival,
   touchdown, wheels, gear).
 
-## Who builds what
+## Geometry by file
 
 So that nothing is built twice or left out:
 
@@ -96,7 +92,7 @@ state it in your report, and do not build the other piece's part.
 
 ## Checking your work
 
-From this folder, after `npm install` in the repository root:
+From this folder, after `npm ci` in the repository root:
 
 ```
 tools/shoot.sh tag=<piece> only=<piece> overview apron top          # your piece alone, with aircraft
@@ -122,9 +118,10 @@ pass `--disable-gpu` to anything.
 A good result: no page errors; the straight-down render lays over the aerial with features in the right places;
 the close views look like a place, not a drawing; draw calls and triangles within budget.
 
-## Your report
+## Pull request notes
 
-In your pull request, or your hand-back if you are an agent, under 450 words:
+Include the following details in your pull request.
+
 - what you built, and the file
 - what you measured and from what (aerial pixels, which photographs with URLs, which standards)
 - what you assumed
@@ -132,18 +129,17 @@ In your pull request, or your hand-back if you are an agent, under 450 words:
 - shortfalls a careful viewer would notice
 - anything the kit could not do, and anything you need from another piece
 
-# Phase 2: the whole field
+## The whole field
 
-Phase 1 built one slice. Phase 2 builds the rest of the airport to the same standard. Read the phase 1 sections
-above first: the method, the contract and the checking all still apply. What is new:
+The same measurement and rendering checks apply across the airport.
 
-## The data and pictures for the whole field
+### The data and pictures for the whole field
 
 - **`field.js`** (`AUS.field`, also `ctx.field`): OpenStreetMap for the whole airport and its surroundings, in the
   same meters as the slice. `aerodrome` (the airport boundary), `runways`, `taxiways`, `aprons`, `holds`, `gates`,
   `stands`, `standPoints`, `bridges`, `helipads`, `construction`, `buildings` (with `name`, `kind`, `aeroway`,
   `h`, `levels` where the map has them), `roads`, `fences`, `water`, `waterways`, `landuse`, `woods`, `parking`,
-  `masts`, `railways`. `data.js` is still the slice's own data; phase 1 code keeps using it.
+  `masts`, `railways`. `data.js` provides data for the original reference area.
 - **`ref/field.jpg`**: the whole airport straight down, 5632 by 7424 pixels at about 1.03 m per pixel (zoom 17).
   Fetch it with `python3 airport/tools/fetch-aerial.py field`. For measuring, fetch closer images of your own
   area: `python3 airport/tools/fetch-aerial.py <name> S W N E 19` (degrees; zoom 19 is about 0.26 m per pixel).
@@ -156,9 +152,9 @@ above first: the method, the contract and the checking all still apply. What is 
   frames any rectangle for a closer check.
 - **Views**: `field west landside tower cargo ga west18 outward`, plus `custom` with `pos=` and `at=`.
 
-## Who owns what in phase 2
+### Geometry by zone
 
-`AUS.zoneOf(x, z)` returns the zone a point is in: `slice` (finished in phase 1; leave it alone), `landside`
+`AUS.zoneOf(x, z)` returns the zone a point is in: `slice` (the original reference area), `landside`
 (north of the terminal up to State Highway 71: `AUS.zones.landside`), `airside` (the rest of the airport inside
 `AUS.field.aerodrome`) or `outside`. Use it to decide what is yours.
 
@@ -168,18 +164,18 @@ above first: the method, the contract and the checking all still apply. What is 
 | `runway` | Everything painted on and lit along both runways, all four ends, full length: markings, edge, centerline and touchdown zone lights, approach lighting, PAPIs, runway signs. |
 | `markings` | All other airfield paint, lights and signs across the field: taxiways, holds, aprons, stand lead-ins, service road lines. |
 | `terminal` | The whole Barbara Jordan Terminal: the west part (gates 16 to 37) joined to the finished east end, its landside face, curbside canopies, and the portals the jet bridges leave from. |
-| `bridges` | Jet bridges at every gate. Already built for the west gates by the phase 1 code; adjust only if the terminal changes where they meet it. |
+| `bridges` | Jet bridges at every gate. Already built for the west gates by the original code; adjust only if the terminal changes where they meet it. |
 | `vehicles` | Ground equipment at every parked aircraft (gates, cargo ramp, remote stands, private aviation ramp) and vehicles on airside and landside roads. |
 | `context` | The slice's standing things. Finished. |
 | `airside` | Everything standing in the airside zone that is not the terminal, a bridge, a light or a sign: the control tower, the fire station, cargo buildings, hangars and private aviation buildings, the fuel farm, maintenance and old base buildings, apron light masts, fences, windsocks, navigation aid shelters, trees. |
 | `landside` | Everything standing in the landside zone: the garages (with cars on the decks), the rental car center, hotels, other buildings, elevated roadways and bridges, light poles, signs, trees, cars in the lots. |
 | `horizon` | Everything outside the airport: terrain, rivers and lakes, highways with traffic, neighborhoods and warehouses, woods, out to the horizon. |
 
-Inside the slice nothing changes, except where a phase 2 piece must meet the slice cleanly at its edge.
+Inside the slice nothing changes, except where a whole-field piece must meet the slice cleanly at its edge.
 
 ## Do not break the slice
 
-If you extend a phase 1 file, render `overview apron gate` before your first change and again at the end, and
+If you extend an existing file, render `overview apron gate` before your first change and again at the end, and
 compare. The slice is finished and reviewed; it must look the same afterwards.
 
 ## Size and speed

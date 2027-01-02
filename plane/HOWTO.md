@@ -3,7 +3,7 @@
 Each aircraft in this folder is a description (a "spec") that `aircraft.js` turns into a 3D model. Adding a type
 means writing a spec, measured from photographs of the real aircraft, and checking renders against those photos.
 
-## The bar
+## Visual standard
 
 A viewer should recognize the type from its silhouette alone, and nothing should look invented: the nose shape,
 where the flight deck glass sits, engine size and position, wing position and sweep, tail shape. The first 737 was
@@ -16,11 +16,9 @@ build from memory. Measure.
 1. The comment at the top of `aircraft.js`: units, axes, every field of a spec, and the livery painter.
 2. `types/b737.js`: a complete measured spec, and how variants are made with `Aircraft.stretch`.
 
-## What you may touch
+## File layout
 
-- Write ONLY your own file in `types/` and your own reference folder `plane/ref/<name>/` (git ignores it).
-- Do NOT edit `aircraft.js`, `index.html`, other files in `types/`, or the scripts. Other people are working in
-  this folder at the same time.
+- Add the aircraft specification in `types/`. Keep reference images in the ignored `plane/ref/<name>/` directory.
 - If the builder cannot express something, use `surfaces` for extra lofted pieces or `extras(ctx)` for custom
   meshes. `ctx` gives `THREE, group, add(geometry, material, parent), X(station), mats, surface(stations, side,
   cap), bodyAt(station), GROUND, spec, livery`. `mats` has `white, wing, stab, chrome, steel, rubber, strut, dark,
@@ -45,7 +43,7 @@ Download a file with `https://commons.wikimedia.org/wiki/Special:FilePath/<url-e
 it. Use a generic User-Agent as above and send no personal details.
 
 You want one clean, level, side-on photograph with the whole aircraft in frame, on the ground. A second one from
-the other side or a three-quarter view helps with the livery. Look at each candidate (the Read tool shows images)
+the other side or a three-quarter view helps with the livery. Look at each candidate
 before choosing. Crop and enlarge the nose and tail to measure them:
 `ffmpeg -v error -y -i full.jpg -vf "crop=W:H:X:Y,scale=2*W:-1" nose.png`
 
@@ -88,7 +86,7 @@ Set `marks` for your type either way.
 
 ## Checking your work
 
-From the repository root, after `npm install`:
+From the repository root, after `npm ci`:
 
 ```
 plane/tools/shoot.sh type=<id> livery=<id> side hero top nose engine rear flight
@@ -107,9 +105,10 @@ photograph closely, and the top view shows a believable wing plan and tailplane.
 Comments, labels and titles: US English, no em dashes, and avoid the words "landing", "landed" and "lands" (say
 wheels, gear, touchdown, arrival). Real airline names in liveries are fine.
 
-## Your report
+## Pull request notes
 
-In your pull request, or your hand-back if you are an agent, keep it under 400 words:
+Include the following details in your pull request.
+
 - the FLEET ids you added and the file you wrote
 - which photographs you measured (file names and URLs) and the published dimensions you used, with sources
 - what you measured versus what you assumed
