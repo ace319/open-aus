@@ -332,11 +332,15 @@
             <div class="flight-filters" role="group" aria-label="Which flights">
               <button data-filter="arrival" aria-pressed="true">Arrivals</button>
               <button data-filter="departure" aria-pressed="false">Departures</button>
-              <button data-filter="moving" aria-pressed="false">Moving</button>
-              <button data-places aria-pressed="false">Places</button>
+              <button data-filter="moving" aria-pressed="false">Moving <span data-moving-count></span></button>
             </div>
-            <div class="place-list"></div>
-            <div class="scroll"><button class="earlier" data-earlier hidden></button>
+            <div class="board-period" role="group" aria-label="Flight time range">
+              <button data-period="next" aria-pressed="true">Next 3 hours</button>
+              <button data-period="all" aria-pressed="false">All upcoming</button>
+              <button data-period="recent" aria-pressed="false">Last hour</button>
+            </div>
+            <div class="scroll">
+            <div class="board-head" aria-hidden="true"><span>Airline</span><span data-route-heading>Arriving from</span><span>Flight</span><span>Time</span><span>Status</span><span>Gate</span></div>
             <div class="now"></div>
             <p class="none" data-no-feed hidden>Aircraft reports are temporarily unavailable.</p><p data-waiting hidden role="status">Gathering live positions, up to 30 seconds</p>
             <div class="foot" hidden>
@@ -782,7 +786,7 @@
             else { els.input.value = a.name; renderResults(); els.results.scrollTop = 0; }
           }
         }))]);
-        groups.push(['Places', places.slice(0, 6).map(placeRow)]);
+        if (!onePanel) groups.push(['Places', places.slice(0, 6).map(placeRow)]);
       } else {
         const m = matches(q);
         const listed = onePanel ? feed.flights.find(q) : [];
@@ -790,7 +794,7 @@
           const flown = new Set(listed.map(f => feed.flights.planeFor(f)));
           const at = m.gateOnly ? gates.find(g => g.ref === m.num) : null;
           if (at) groups.push(['Gate', [gateRow(at)]]);
-          groups.push(['Flights', listed.slice(0,12).map(f => ({ html: `<span class="flight">${feed.flights.row(f).html}</span>`, go: () => { leaveSearch(); feed.flights.open(f); } }))]);
+          groups.push(['Flights · Full schedule', listed.map(f => ({ html: `<span class="flight">${feed.flights.row(f).html}</span>`, go: () => { leaveSearch(); feed.flights.open(f); } }))]);
           m.planes = m.gateOnly ? [] : m.planes.filter(it => !flown.has(it));
           if (m.gateOnly) m.openGates = [];
         }
@@ -806,7 +810,7 @@
             return gateOnly ? f.gate===num : (gateOnly ? [] : m.words).every(w=>hay.includes(w));
           });
           if (board.length) groups.push(['Board only · No 3D position',board.slice(0,12).map(f=>({
-            html:`<span class="txt"><b>${esc(service(f)+' '+routeText(f))}</b><span>${esc(f.status || 'Recorded flight')}</span></span><span class="meta">${esc(f.gate?'Gate '+f.gate:'No gate')}</span>`,
+            html:`<span class="txt"><b>${esc(service(f)+' '+routeText(f))}</b><span>${esc(f.status || 'Recorded flight')}</span></span><span class="meta">${esc(f.gate?'Gate '+f.gate:'')}</span>`,
             go:()=>{
               leaveSearch();
               const detail=[f.partner && operated(f), f.status, f.type, f.registration, f.gate && 'Gate '+f.gate, f.scheduled && 'Scheduled '+localTime(f.scheduled), f.estimated && 'Estimated '+localTime(f.estimated)].filter(Boolean);
@@ -814,7 +818,7 @@
             }
           }))]);
         }
-        if (m.spots.length) {
+        if (!onePanel && m.spots.length) {
           const spots=['Places', m.spots.slice(0,5).map(placeRow)];
           // A search for UT otherwise puts every Southwest plane first.
           if (normalize(m.spots[0].name)===m.query.trim() || m.spots[0].id==='trainer' || /^ut\b/.test(m.query)) groups.unshift(spots);
@@ -947,18 +951,15 @@
       const it = atGate(g.ref);
       if (it) fly(framing(it)); else flyToGate(g);
     }
-    function openFlightCard(f, meet) {
-      openCard(() => { feed.flights.take(f, meet); return feed.flights.flightCard(null, f); }, { flight: f });
-      const curb = meet && places.find(p => p.id === 'arrivals'), g = gates.find(g => g.ref === f.gate);
-      if (curb) fly(curb.view, { snap: true });
-      else if (g) flyToGate(g);
+    function openFlightCard(f) {
+      openCard(() => { feed.flights.take(f); return feed.flights.flightCard(null, f); }, { flight: f });
+      const g = gates.find(g => g.ref === f.gate);
+      if (g) flyToGate(g);
     }
     // The buttons and the heading a Flights card shares, with or without a plane.
     function wireCard() {
       const on = (act, go) => { for (const b of els.card.querySelectorAll(`[data-act="${act}"]`)) b.onclick = () => go(b); };
       els.card.querySelector('.x').onclick = () => deselect(true);
-      on('meet', () => openFlightCard(feed.flights.picked, true));
-      on('plane', () => feed.flights.open(feed.flights.picked));
       on('walk', button => {
         const ref = placeCard?.gate || feed.flights.gate;
         if (ref) openTerminal(button, ref);
@@ -1569,6 +1570,7 @@
         canWalk: !!ctx.terminalView, selected: () => selected,
         render: () => render(), cardOpen: () => document.body.classList.contains('has-card'),
         select: (it, entry) => select(it, { snap: true, entry }), openFlight: f => openFlightCard(f),
+        closeBoard: () => finder.close(),
         inside: () => finder?.gate, pickGate: ref => finder?.go(ref) || goGate(gates.find(g => g.ref === ref)), wholeMap: () => finder?.map() || els.mapFrame.click() }) : null;
       // The X leaves the flights too. The browser's Back button and Escape return to the list.
       if (flights) box.addEventListener('click', e => { if (e.target.closest('.ui-card .x')) restoreOpen = false; }, true);

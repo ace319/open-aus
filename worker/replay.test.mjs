@@ -190,6 +190,28 @@ test('every recorded report, gate visit and onward departure has a named local r
   }
 });
 
+test('flight search names the other airport for every recorded arrival and departure',async t=>{
+  const wall=Date.parse('2026-12-29T15:46:07Z');
+  const {live,routeData}=await loadViewer(t,wall);
+  const archive=open(data,wall,fixture);
+  // Supply the entire repeating day in one update, including rows shifted across midnight.
+  const halfDay=12*3600000;
+  t.mock.method(live,'watchBoard',send=>send(archive.board(wall,halfDay,halfDay)));
+  let rows;
+  live.watchFlights(({flights})=>{rows=flights;});
+  assert.equal(rows.length,fixture.legs.length);
+  for(const f of rows){
+    assert.match(f.code,/^[A-Z]{3}$/,f.ident);
+    assert.notEqual(f.code,'AUS',f.ident);
+    assert.ok(f.city && f.city===routeData.cities[f.code],f.ident);
+  }
+  // WN440 uses the same number inbound from Denver and outbound to Tampa.
+  for(const [ident,arrival,code] of [
+    ['AAY1365',true,'SRQ'],['SWA440',true,'DEN'],['SWA440',false,'TPA'],['SWA934',false,'HRL']
+  ])
+    assert.ok(rows.some(f=>f.ident===ident && f.arrival===arrival && f.code===code),ident);
+});
+
 test('terminal subscription supplies a replay clock, outbound cities and gate-ready flight numbers',async t=>{
   const wall=Date.parse('2026-12-29T15:46:07Z');
   const AUS=await loadViewer(t,wall);

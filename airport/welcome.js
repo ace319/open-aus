@@ -23,7 +23,7 @@
 
     if (root.classList.contains('one-panel')) {   // its bar has names of its own
       for (let i = MOVES.length; i--;) if (/^(Tap the map|Click the map|Terminal|Terminal view|Compass|House|Tap a place name|Click a place name)$/.test(MOVES[i][0])) MOVES.splice(i, 1);
-      MOVES.push(['Search', 'Find a flight, gate or place'], ['Inside', 'Walk through the terminal'], ['Runways', 'See both from above'], ['Airport', 'Back to the start'], ['Camera', 'Share a photo']);
+      MOVES.push(['Search', 'Find a flight, airline, city or gate'], ['Inside', 'Walk through the terminal'], ['Runways', 'See both from above'], ['Airport', 'Back to the start'], ['Camera', 'Share a photo']);
     }
     root.insertAdjacentHTML('beforeend', `
       <div class="ui-help frost" id="ui-help" role="dialog" aria-label="How to get around">
@@ -69,7 +69,7 @@
     ];
     if (root.classList.contains('one-panel')) {
       const step = (id) => ALL.find((s) => s.id === id);
-      Object.assign(step('feed'), { sel: ['.ui-shell'], title: 'Find a flight', text: (AUS.live?.replay ? 'The board and gate assignments are simulated. ' : '') + `Search for a flight, a city, a gate or a place, or see what is next. The buttons beside it take you inside the terminal, or high above both runways.` });
+      Object.assign(step('feed'), { sel: ['.ui-shell'], title: 'Find a flight', text: (AUS.live?.replay ? 'The board and gate assignments are simulated. ' : '') + 'Search the full board by flight, airline, city or gate. Choose Moving to follow an aircraft, or expand the gate map to visit a gate.' });
       Object.assign(step('card'), { title: 'Flight details', text: () => `${tap} any aircraft to open its card, and the X to close it.` });
       Object.assign(step('tools'), { sel: ['.box-views', '.box-dots'], text: 'Airport always brings you back to the start. The three dots name the places around you and hold the help.' });
       step('end').text = 'You are all set. The three dots have every move, and this tour, whenever you want them.';

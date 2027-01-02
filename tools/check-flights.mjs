@@ -62,11 +62,11 @@ async function check(name, view) {
   const seen = s => page.$$eval(s, all => all.filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => e.textContent.trim()));
   assert.equal((await seen('.box-views button')).length, 3);
   assert.deepEqual(await seen('.ui-tools button, .gate-strip'), []);
-  assert.deepEqual((await seen('.ui-place')).length > 0, !phone, 'a phone starts without place names');
+  assert.deepEqual(await seen('.ui-place'), [], 'place labels are opt-in on every screen');
   await press('.box-dots');
   assert.deepEqual((await seen('.box-menu [data-do]')).filter(Boolean), ['Place labels', 'How to get around']);
   await press('[data-do="labels"]');
-  await page.waitForFunction(on => __debug.ui && document.querySelector('[data-do="labels"]').getAttribute('aria-pressed') === on, {}, String(phone));
+  await page.waitForFunction(() => __debug.ui && document.querySelector('[data-do="labels"]').getAttribute('aria-pressed') === 'true');
   await press('[data-do="labels"]');
   await page.keyboard.press('Escape');
   assert.deepEqual(await seen('.box-menu'), []);
@@ -97,8 +97,14 @@ async function check(name, view) {
   await page.waitForFunction(() => /Denver/.test(document.querySelector('.ui-results').innerText) && !document.querySelector('.now').offsetHeight);
   await press('.ui-clear');
   await page.waitForFunction(() => document.querySelector('.now').offsetHeight && !document.querySelector('.ui-results').offsetHeight);
-  await press('[data-places]');
-  assert.ok(await page.$$eval('.place-list .ui-row', all => all.filter(e => e.offsetHeight).length) >= 6);
+  assert.equal(await page.$('[data-places]'),null);
+  const count=()=>page.$$eval('.now [data-key]',rows=>rows.length);
+  const upcoming=await count();
+  await press('[data-period="all"]');
+  assert.ok(await count()>upcoming);
+  await press('[data-period="recent"]');
+  assert.ok(await count()>0);
+  await press('[data-period="next"]');
   // Moving holds only planes on the move, each with the flight it is on now.
   await press('[data-filter="moving"]');
   const moving = await page.$$eval('.now [data-key]', all => all.map(e => [!!e.dataset.plane, e.innerText]));
@@ -138,9 +144,7 @@ async function check(name, view) {
     }
     const box = await page.evaluate(() => { const s = document.querySelector('.ui-shell').getBoundingClientRect(), b = (document.querySelector('.ui-card .next button') || document.querySelector('.ui-card h2')).getBoundingClientRect(); return { left: s.left, right: s.right, bottom: s.bottom, button: b.bottom, w: innerWidth, h: innerHeight, sideways: document.documentElement.scrollWidth > innerWidth }; });
     assert.ok(box.left >= 0 && box.right <= box.w && box.bottom <= box.h && box.button <= box.bottom && !box.sideways, JSON.stringify(box));
-    await press('.ui-card [data-act="meet"]');
-    await is({ list: false, card: r.name });
-    assert.match(await text('.ui-card .where'), /baggage claim/);
+    assert.equal(await page.$('.ui-card [data-act="meet"]'), null);
     await back();
     await is(list);
   }
@@ -218,9 +222,34 @@ async function check(name, view) {
 
   // A gate from the large map shows what is there and what is next.
   await press('.gate-strip .whole');
+  await press('.gate-dialog[open] .gate-back');
+  await page.waitForSelector('.gate-dialog[open]', {hidden:true});
+  await is(list);
+  await press('.gate-strip .whole');
+  await press('.gate-dialog[open] [aria-label="Close map"]');
+  await is({list:false, card:false});
+  await press('.ui-field');
+  await is(list);
+  await press('.gate-strip .whole');
   await page.waitForSelector('.gate-dialog[open]');
+  const map = await page.$eval('.gate-dialog[open]', dialog => {
+    const gates = [...dialog.querySelectorAll('.gate-stop')];
+    const list = dialog.querySelector('.gate-list');
+    return {count:new Set(gates.map(g => g.dataset.ref)).size,
+      fits:list.scrollHeight <= list.clientHeight + 1 && list.scrollWidth <= list.clientWidth + 1,
+      horizontal:gates[0].offsetLeft < gates.at(-1).offsetLeft && gates[0].offsetTop > gates.at(-1).offsetTop};
+  });
+  assert.equal(map.count, 37);
+  if (!phone) assert.ok(map.fits && map.horizontal, JSON.stringify(map));
+  if (process.env.MAP_SHOTS) await page.screenshot({path:process.env.MAP_SHOTS + '-' + name + '.png'});
   await page.$eval(`.gate-dialog [data-ref="${leaving.gate}"]`, e => e.click());
   await is({ list: false, card: 'Gate ' + leaving.gate });
+  assert.ok(await page.$$eval('.gate-flights .row', rows => rows.filter(r => r.offsetHeight).length <= 2));
+  if (await page.$('.gate-flights summary')) {
+    await press('.gate-flights summary');
+    await page.waitForSelector('.gate-flights details[open] .row', {visible:true});
+    await press('.gate-flights summary');
+  }
   assert.ok((await page.$eval('.gate-flights', e => e.textContent)).includes(leaving.name));
   await back();
   await is(list);

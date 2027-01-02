@@ -1297,7 +1297,8 @@
   // The live board lists SWA353 as WN353, so its `ident` is worked out from the airline.
   AUS.live.watchFlights=(update,error)=>AUS.live.watchBoard((data,shift)=>{
     const list=(rows,arrival)=>rows.map(e=>{
-      const own=replay && e.type ? replayFlight({ident:e.number,at:e.seen,alt:'ground',type:e.type},arrival) : null;
+      // Match the recorded track at its original time, even when a flight number is reused.
+      const own=replay && e.type ? replayFlight({trackId:e.trackId,ident:e.number,at:e.seen,alt:'ground',type:e.type},arrival) : null;
       const route=e.code||own?.code ? null : routeFor({ident:e.number,at:e.seen??e.at},{},undefined,arrival?'arrival':'departure');
       const found=e.code || own?.code || (route && !route.uncertain && (arrival?route.from:route.to)) || '', code=found==='AUS'?'':found;
       const name=AUS.live.flightName(own?.number||e.number);
@@ -1305,7 +1306,7 @@
       // leg selected, including when a delay moves it past midnight.
       const leg=e.trackId || e.scheduledAt || (arrival?'from-':'to-')+code;
       return {...name, key:(arrival?'a-':'d-')+e.number+'-'+leg, arrival, ident:replay?e.number:name.ident, code,
-        city:AUS.routeData?.cities[code] || e.city || code, gate:e.gate||'', at:e.at, status:e.status, trackId:e.trackId};
+        city:AUS.routeData?.cities[code] || e.city || code, gate:e.gate||'', at:e.at, scheduledAt:e.scheduledAt, status:e.status, trackId:e.trackId};
     });
     const flights=[...list(data.arrivals||[],true),...list(data.departures||[],false)].sort((a,b)=>a.at-b.at);
     // Older boards may omit scheduledAt. Don't conflate repeated flight numbers.
@@ -1313,9 +1314,9 @@
     for(const f of flights) { if(seen.has(f.key)) repeated.add(f.key); seen.add(f.key); }
     for(const f of flights) if(repeated.has(f.key)) f.key+='-'+f.at;
     update({asOf:data.asOf??Date.now(),updated:data.updated,flights},shift);
-  },error,false,12*3600000);
+  },error,false,12*3600000,3600000);
   AUS.live.watchTerminal=(update,error)=>AUS.live.watchBoard(update,error,true);
-  AUS.live.watchBoard=(update,error,terminal=false,ahead)=>{
+  AUS.live.watchBoard=(update,error,terminal=false,ahead,behind)=>{
     if(preview&&!replay){
       let stopped=false,stop;
       combined.then(m=>{if(!stopped)stop=m.subscribe(update)}).catch(error);
@@ -1330,7 +1331,7 @@
       let wait=25000;
       if(!archive) error?.();
       else {
-        const report=terminal ? archive.terminalBoard(now,replayFlight) : archive.board(now,ahead);
+        const report=terminal ? archive.terminalBoard(now,replayFlight) : archive.board(now,ahead,behind);
         update(report,report.asOf-now);
         if(terminal) wait=Math.min(wait,report.nextChange-report.asOf);
       }

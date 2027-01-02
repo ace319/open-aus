@@ -40,7 +40,7 @@ export class History{
   board(rows,arrival,now=Date.now()){
     const name=arrival?'arrivals':'departures';
     // Remove registrations and raw board status before retaining the result.
-    const safe=arrival?displayArrivals(rows,now):displayDepartures(rows,now);
+    const safe=arrival?displayArrivals(rows,now,60):displayDepartures(rows,now,60);
     const data={arrivals:arrival?rows:[],departures:arrival?[]:rows};
     const legs=boardLegs(data,now,reg=>'fia'+this.opaque('tail:'+reg,now),true).filter(e=>allowed(e.ident));
     const turns=rows.map(({registration,status,city,...r})=>({...r,

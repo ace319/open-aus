@@ -132,14 +132,14 @@
       }
       return types.get(id+'/'+ident);
     }
-    function board(now,ahead=3600000){
+    function board(now,ahead=3600000,behind=900000){
       const at=start+elapsed(now);
       const result={arrivals:[],departures:[],asOf:at};
       for(const e of fixture?.legs??events){
         // Show events just across midnight in chronological order, without
         // interpolating any aircraft positions across that discontinuity.
         const delta=((e.block??e.at)-at+1.5*day)%day-day/2;
-        if(delta< -900000 || delta>ahead) continue;
+        if(delta< -behind || delta>ahead) continue;
         result[e.arrival?'arrivals':'departures'].push({at:at+delta,number:e.ident,
           gate:e.gate,status:fixture?(e.arrival?(delta<=0?'Arrived':'Expected'):(delta<=0?'Departed':'Scheduled')):
             e.arrival?'Landing':'Takeoff',trackId:e.id,type:typeOf(e.id,e.ident),seen:e.at});
