@@ -51,10 +51,6 @@ The airport layout uses data from [OpenStreetMap contributors](https://www.opens
 
 The viewer uses [three.js](https://threejs.org) for rendering and Hanken Grotesk and Instrument Serif for typography.
 
-## Contributors
-
-Ace Dowling maintains Open AUS. Dean Dowling created the original AUS Live project and contributed the cabin, vehicles and visitor experience. Tim (verde88) contributed the gate prototype and flight tracking. The project also includes work by other Open AUS contributors.
-
 ## License and trademarks
 
 The code is under the [MIT License](https://github.com/ace319/open-aus/blob/main/LICENSE). Map-derived data (`airport/data.js`, `airport/ref/slice.json`) is
