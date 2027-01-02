@@ -168,7 +168,8 @@
       active = q && rows.length ? Math.min(Math.max(active, 0), rows.length - 1) : -1;
       let i = 0;
       const html = shown.map(([title, l]) => (title ? `<div class="ui-group">${title}</div>` : '') + l.map(r => `<button class="ui-row${i === active ? ' active' : ''}" data-i="${i++}"${r.disabled ? ' disabled' : ''}>${r.html}</button>`).join('')).join('')
-        || `<p class="none">${q ? `Nothing matches “${esc(q)}”. Try a gate number, coffee or a city.` : tab === 'flights' ? 'No departures in the next three hours.' : walk.baggage ? 'Search for a gate or a shop to go back upstairs.' : ''}</p>`;
+        || `<p class="none">${(q && feed.flights.updating()) || (tab === 'flights' && feed.flights.updating('departure')) ? 'Updating flight information…' :
+          q ? `Nothing matches “${esc(q)}”. Try a gate number, coffee or a city.` : tab === 'flights' ? 'No departures in the next three hours.' : walk.baggage ? 'Search for a gate or a shop to go back upstairs.' : ''}</p>`;
       if (html !== drawn) list.innerHTML = drawn = html;
     }
     inner.addEventListener('click', e => {

@@ -197,7 +197,8 @@
       rows.replaceChildren();
       const match=search.value.toLowerCase().replace(/\s+/g,'');
       const flights=cfg.bags.filter(r=>[r.number,r.city,r.code].some(v=>v?.toLowerCase().replace(/\s+/g,'').includes(match)));
-      if(!flights.length) rows.textContent=cfg.bags.length?'No matching arrivals.':'No recent or upcoming assignments available.';
+      if(!flights.length) rows.textContent=cfg.updating?'Updating flight information…':
+        cfg.bags.length?'No matching arrivals.':'No recent or upcoming assignments available.';
       for(const r of flights){
         const btn=document.createElement('button');
         btn.disabled=!r.carousel;
@@ -513,14 +514,16 @@
       const current = report && now - report.asOf < 120000;
       const departures = current ? AUS.inside.boardRows(report.departures, now) : host.watchBoard ? [] : host.flights?.() || [];
       cfg.byGate = AUS.inside.nextByGate(departures);
-      const empty = !host.watchBoard ? undefined : current ? 'No upcoming flights' :
+      const empty = !host.watchBoard ? undefined : report?.updated?.departures===null ? 'Updating flight information…' : current ? 'No upcoming flights' :
         failed || report ? 'AUS board unavailable' : 'Loading AUS flights…';
       if (model.screens(ref => cfg.byGate.get(ref), departures, cfg.turn, empty, now)) host.requestDraw();
       if(returnPoint){
         const bags=AUS.inside.claimRows(current?report:null,now);
-        const changed=JSON.stringify(cfg.bags)!==JSON.stringify(bags);
+        const updating=report?.updated?.arrivals===null;
+        const changed=cfg.updating!==updating||JSON.stringify(cfg.bags)!==JSON.stringify(bags);
+        cfg.updating=updating;
         cfg.bags=bags;
-        if(claim.screens.update(cfg.bags,cfg.turn,!!report?.replay,cfg.selected)) host.requestDraw();
+        if(claim.screens.update(cfg.bags,cfg.turn,!!report?.replay,cfg.selected,updating)) host.requestDraw();
         if(changed && bagBoard.open) renderBags();
       }
       cfg.t = performance.now();

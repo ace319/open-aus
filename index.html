@@ -650,7 +650,7 @@ function showBoard(){
     a.href=destination+'?place=flight&flight='+encodeURIComponent(f.number);a.dataset.flight=f.number;a.append(b,time,state);li.append(a);
     return li;
   });
-  if(!rows.length){const li=document.createElement('li'),p=document.createElement('p');p.textContent='No '+way+' right now.';li.append(p);rows.push(li);}
+  if(!rows.length){const li=document.createElement('li'),p=document.createElement('p');p.textContent=flights.updated?.[way]===null?'Updating flight information…':'No '+way+' right now.';li.append(p);rows.push(li);}
   // Leave the list alone when nothing has changed, and keep the keyboard's place in it when something has.
   const html=rows.map(li=>li.outerHTML).join('');
   if(list.dataset.now===html) return;

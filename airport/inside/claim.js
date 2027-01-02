@@ -58,14 +58,14 @@
       }
     }
     let previous='';
-    function update(rows,turn,replay,selected){
+    function update(rows,turn,replay,selected,updating){
       const pages=plan.belts.map(b=>{
         const list=rows.filter(r=>r.carousel===b.number);
         const index=list.findIndex(r=>r.number===selected?.number && r.at===selected.at);
         const start=index>=0?Math.floor(index/3)*3:turn%Math.max(1,Math.ceil(list.length/3))*3;
         return list.slice(start,start+3);
       });
-      const stamp=JSON.stringify([pages,replay,selected]);
+      const stamp=JSON.stringify([pages,replay,selected,updating]);
       if(stamp===previous) return false;
       previous=stamp;
       const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
@@ -80,8 +80,8 @@
         text(i===7?'International':'Baggage Claim',111,41,43,348);
         text(replay?'REPLAY · EST.':'ARRIVALS',510,42,28,240,'#ffda82');
         if(!list.length){
-          text('No flights assigned',32,167,45,700);
-          text('Sin vuelos asignados',32,226,31,655,'#aed0ec',400);
+          text(updating?'Updating flight information…':'No flights assigned',32,167,45,700);
+          text(updating?'Actualizando vuelos…':'Sin vuelos asignados',32,226,31,655,'#aed0ec',400);
         }
         list.forEach((r,j)=>{
           const top=78+j*80;

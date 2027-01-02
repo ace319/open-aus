@@ -1,4 +1,4 @@
-import {History} from './stream.mjs';
+import {History,boardLifetime} from './stream.mjs';
 import {reserve} from './polling.mjs';
 import {DurableObject,WorkerEntrypoint} from 'cloudflare:workers';
 import {sample,record} from './audit.mjs';
@@ -71,18 +71,62 @@ export class Observer extends DurableObject{
     return {records:retain(await this.ctx.storage.get('equipment'))};
   }
   history=new History();
+  async restore(){
+    const saved=await this.ctx.storage.get(['display','expected']);
+    this.history.display=saved.get('display')||{};
+    this.expected=saved.get('expected')||{};
+  }
   async snapshot(mode){
     const [schedule,faa]=await Promise.all([this.tick('viewer',mode),
       this.env.FAA.getByName('austin').stream().catch(()=>[[],[]])]);
-    return {...this.history.read(faa),schedule};
+    const snapshot=this.history.read(faa);
+    await this.checkDelivery(snapshot);
+    return {...snapshot,schedule};
+  }
+  // Compare actual viewer snapshots with eligible counts at ingestion. Record
+  // a missed board once per source refresh, even if it recovers before the audit.
+  async checkDelivery({board,now}){
+    const missed={};
+    for(const name of ['arrivals','departures']){
+      const source=this.expected[name];
+      if(!source||now-source.at>boardLifetime||board.updated[name]>source.at)continue;
+      const delivered=board[name].length;
+      if(board.updated[name]===source.at&&delivered===source.count)continue;
+      missed[name]={at:source.at,expected:source.count,delivered};
+      board.updated[name]=null;
+      board[name]=[];
+    }
+    if(!Object.keys(missed).length)return;
+    await this.ctx.storage.transaction(async tx=>{
+      const days=await tx.get('delivery')||[];
+      const date=new Date(now).toISOString().slice(0,10);
+      if(days[0]?.date!==date)days.unshift({date});
+      let changed=false;
+      for(const [name,miss] of Object.entries(missed)){
+        const old=days[0][name];
+        if(old?.at===miss.at)continue;
+        days[0][name]={...miss,misses:(old?.misses||0)+1};
+        changed=true;
+      }
+      if(changed)await tx.put('delivery',days.slice(0,7));
+    });
   }
   async status(){
-    const data=await this.ctx.storage.get(['summary','schedule']);
-    return {...(data.get('summary')||{status:'waiting'}),polling:data.get('schedule')};
+    const data=await this.ctx.storage.get(['summary','schedule','delivery']);
+    const summary=data.get('summary')||{status:'waiting'};
+    // Join at read time so overlapping report writes cannot erase a viewer
+    // finding. Existing audit clients read today and the previous UTC day.
+    for(const report of data.get('delivery')||[]){
+      const day=[summary.today,...(summary.days||[])].find(d=>d?.date===report.date);
+      if(day)day.delivery=report;
+    }
+    return {...summary,polling:data.get('schedule')};
   }
   async alarm(){await this.tick('alarm')}
   async tick(trigger='manual',signal){
     const db=this.ctx.storage;
+    // Share the first read across concurrent viewer, cron and alarm requests.
+    await (this.ready??=this.restore().catch(error=>{this.ready=null;throw error}));
     const job=await reserve(db,signal,!!this.env.FLYITALY_B64);
     const key=job.poll?atob(this.env.FLYITALY_B64):null;
     if(!job.report){
@@ -121,8 +165,18 @@ export class Observer extends DurableObject{
     evaluate(s,now);
     s.actionable=actionable(s);
     const equipment=retain(previous,batch,now);
-    if(batch.length||equipment.length!==(previous?.length||0))await db.put({summary:s,equipment});
-    else await db.put('summary',s);
+    const writes={summary:s};
+    for(const name of ['arrivals','departures']){
+      if(results[name].display)this.expected[name]=results[name].display;
+      else if(!this.expected[name]||now-this.expected[name].at>boardLifetime){
+        delete this.expected[name];
+        delete this.history.display[name];
+      }
+    }
+    writes.display=this.history.display;
+    writes.expected=this.expected;
+    if(batch.length||equipment.length!==(previous?.length||0))writes.equipment=equipment;
+    await db.put(writes);
     return job.summary;
   }
   remember(at,adsb){
