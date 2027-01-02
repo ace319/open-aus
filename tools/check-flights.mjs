@@ -124,7 +124,12 @@ async function check(name, view) {
   for (const r of [flying, absent]) {
     await press(`.now [data-key="${r.key}"]`);
     await is({ list: false, card: r.name });
-    assert.match(await text('.ui-card [data-fact="gate"]'), /^(\d+|Not listed)$/);
+    const gate = await seen('.ui-card [data-fact="gate"]');
+    if (r.air) {
+      assert.deepEqual(gate, []);
+      assert.deepEqual(await seen('.ui-card [data-act="walk"]'), []);
+    } else if (gate.length) assert.match(gate[0], /^\d+$/);
+    assert.doesNotMatch(await text('.ui-card .facts'), /Not listed/i);
     assert.match(await text('.ui-card [data-fact="at"]'), /^\d+:\d\d [AP]M$/);
     assert.equal(!!await page.$('.ui-card [data-act="cockpit"]'), r.plane);
     if (r.air) {

@@ -1490,3 +1490,14 @@ test('an aircraft parked before the daily key change is recognized when it leave
   assert.equal(moved.recentParked,undefined);
   assert.doesNotMatch(JSON.stringify(moved),new RegExp(first));
 });
+
+test('flight display matches the direction on both runways and ignores off-pavement reports', () => {
+  for (const line of AUS.field.runways) {
+    const [a,b] = [line.p[0], line.p.at(-1)];
+    const x=(a[0]+b[0])/2, z=(a[1]+b[1])/2;
+    const [south,north]=line.ref.split('/');
+    assert.equal(AUS.tracking.pavement({x,z,yaw:-Math.PI/2}).runway,south);
+    assert.equal(AUS.tracking.pavement({x,z,yaw:Math.PI/2}).runway,north);
+  }
+  assert.equal(AUS.tracking.pavement({x:10000,z:10000,yaw:0}),undefined);
+});

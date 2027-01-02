@@ -959,7 +959,7 @@
       on('meet', () => openFlightCard(feed.flights.picked, true));
       on('plane', () => feed.flights.open(feed.flights.picked));
       on('walk', button => {
-        const ref = placeCard?.gate || AUS.walkGate(feed.flights.picked);
+        const ref = placeCard?.gate || feed.flights.gate;
         if (ref) openTerminal(button, ref);
       });
       if (feed.fromPage()) els.card.querySelector('h2').focus({ preventScroll: true });
@@ -1623,7 +1623,7 @@
         note.speedUnit=AUS.speed.unit;
         note.report=it.flight;
         note.locationLabel=it.flight.location;
-        els.card.querySelector('[data-location]').textContent=it.flight.location||(!hosted && row.alt==='ground'?'Gate unconfirmed':'');
+        els.card.querySelector('[data-location]').textContent=it.flight.location || it.motion.pose.phase || '';
         const credit=els.card.querySelector('[data-card-credit]');
         if(credit){
           if(row.inferredGate || it.flight.source==='Demo'){
@@ -1643,8 +1643,9 @@
         const details=board && !route?.overflight && (!it.gate || !board.gate || it.gate===board.gate)
           && !(it.flight.direction==='arrival' && board.to!=='AUS')
           && !(it.flight.direction==='departure' && board.from!=='AUS');
+        const place = details && AUS.flightPlace({ arrival: board.to === 'AUS', gate: board.gate }, it);
         put('[data-route]',details
-          ? city(board.from)+' → '+city(board.to)+(board.gate?' · Gate '+board.gate:'')
+          ? city(board.from)+' → '+city(board.to)+(place?.kind === 'gate' ? ' · '+place.label+' '+place.ref : '')
           : route?.cities || (stops?'Stops listed · '+stops:partial));
         const before=it.flight.inbound;
         const nextCity=AUS.routeData?.cities[row.outboundTo];

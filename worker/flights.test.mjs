@@ -117,3 +117,32 @@ test('inside, a search finds a gate, the nearest shop of a kind and baggage clai
   assert.equal(find('book').arrivals.length, 0);
   assert.deepEqual(names('  '), []);
 });
+
+test('the same board assignment follows the departure only through pushback', () => {
+  const f = { gate: '24', arrival: false };
+  const place = (phase, extra = {}) => AUS.flightPlace(f, { motion: { pose: { phase, height: 0, ...extra } } });
+  assert.equal(AUS.flightPlace(f, null).walk, '24');
+  assert.equal(AUS.flightPlace({ ...f, status: 'Departed' }, null), null);
+  assert.equal(AUS.flightPlace({ gate: '' }, null), null);
+  assert.equal(place('At Gate 24').walk, '24');
+  assert.deepEqual(place('Pushback'), { kind: 'gate', label: 'Departing gate', ref: '24' });
+  assert.deepEqual(place('Taxiing', { taxiway: 'G' }), { kind: 'taxiway', label: 'Taxiway', ref: 'G' });
+  assert.equal(place('Taxiing to 18R'), null);
+  for (const phase of ['Lining up', 'Takeoff roll', 'Rotating', 'Ground roll'])
+    assert.deepEqual(place(phase, { runway: '18R' }), { kind: 'runway', label: 'Runway', ref: '18R' });
+  assert.equal(place('Takeoff roll'), null);
+  assert.equal(place('Climbing', { height: 1, runway: '18R' }), null);
+  assert.equal(AUS.flightPlace(f, {gate: '24', motion: {pose: {phase: 'Airborne', height: 200}}}), null);
+  assert.equal(f.gate, '24');
+});
+
+test('an arrival shows its runway on rollout, then its assigned gate when taxiing in', () => {
+  const f = { arrival: true, gate: '8' };
+  const place = (phase, extra = {}) => AUS.flightPlace(f, { motion: { pose: { phase, ...extra } } });
+  assert.equal(place('Final approach', { height: 30 }), null);
+  assert.equal(place('Landing roll · 36L').ref, '36L');
+  assert.deepEqual(place('Taxiing', { taxiway: 'C1' }), { kind: 'gate', label: 'Arriving at gate', ref: '8', walk: '8' });
+  f.gate = '';
+  assert.equal(place('Taxiing', { taxiway: 'C1' }).ref, 'C1');
+  assert.equal(place('Taxiing'), null);
+});

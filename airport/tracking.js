@@ -1423,5 +1423,13 @@
     }
     return plans;
   }
-  AUS.tracking={prepare,runwayHint,gateMatch};
+  // Use the same pavement and heading tolerances as the motion planner.
+  function pavement(p){
+    if(![p.x,p.z,p.yaw].every(Number.isFinite)) return;
+    const hit=match(point(p),p.yaw);
+    if(!hit?.line.ref) return;
+    if(!hit.runway) return {taxiway:hit.line.ref};
+    return {runway:hit.line.ref.split('/')[Math.sin(p.yaw)<0?0:1]};
+  }
+  AUS.tracking={prepare,runwayHint,gateMatch,pavement};
 })();
