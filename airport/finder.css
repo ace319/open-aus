@@ -22,24 +22,62 @@ body.has-card #ui.one-panel .ui-feed:not(.open, .inside) .ui-search { display: n
 #ui.one-panel :is(.ui-feed.open:not(.inside), .in-open, .typing) .ui-search { border-bottom: 1px solid var(--line); }
 
 /* what the box shows: the list, the card, the matches, or what is near you inside */
-#ui.one-panel :is(.ui-feed-panel, .ui-card, .in-panel, .gate-strip, .place-list, .ui-results) { display: none; }
+#ui.one-panel :is(.ui-feed-panel, .ui-card, .in-panel, .gate-strip, .ui-results) { display: none; }
 #ui.one-panel .ui-feed.open:not(.inside, .typing) .ui-feed-panel, #ui.one-panel .in-open .in-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 10px 0 0; }
 body.has-card #ui.one-panel .ui-feed:not(.open, .inside) .ui-card { display: block; }
 #ui.one-panel :is(.ui-feed.open:not(.inside), .in-open):not(.typing) .gate-strip { display: flex; }
 #ui.one-panel .typing:not(.inside) .ui-search { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); border: 0; }
 #ui.one-panel .typing:not(.inside) .ui-results { display: block; position: static; grid-column: 1 / -1; align-self: stretch; max-height: none; min-height: 0; padding: 0 8px 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; overflow-y: auto; }
-#ui.one-panel .places .scroll { display: none; }
-/* five flights and part of the next, so it is plain that the list goes on */
-#ui.one-panel .ui-feed.open:not(.places) .scroll { display: flex; flex-direction: column; max-height: 296px; }
-#ui.one-panel .ui-feed.open:not(.places) .scroll > * { flex: none; }
-#ui.one-panel .scroll > .earlier { order: 1; align-self: center; min-height: 40px; }
+/* Keep the gate strip and search accessible as the board scrolls. */
+#ui.one-panel:has(.ui-feed.open) .ui-landscape { display:none; }
+#ui.one-panel .ui-feed.open .scroll { display: flex; flex-direction: column; max-height: 296px; }
+#ui.one-panel .ui-feed.open .scroll > * { flex: none; }
 #ui.one-panel .scroll > .foot { order: 2; }
-#ui.one-panel .places .place-list { max-height: 296px; }
-#ui.one-panel .places .place-list { display: block; flex: 1; min-height: 0; padding: 0 8px 8px; overflow-y: auto; }
 #ui.one-panel .typing .in-panel > :not(.in-list) { display: none; }
 
 #ui.one-panel .flight-filters { flex: none; display: flex; margin: 0 14px 6px; }
 #ui.one-panel .flight-filters button { flex: 1 1 auto; min-height: 36px; padding: 0 8px; font-size: 13.5px; white-space: nowrap; }
+#ui.one-panel [data-moving-count] { display:inline-block; font-size:12px; padding:1px 6px; border:1px solid currentColor; border-radius:12px; margin-left:2px; font-variant-numeric:tabular-nums; }
+#ui.one-panel .flight-filters [data-filter][aria-pressed=true] { background:#0b225f; color:#ffda52; }
+#ui.one-panel .board-period { display:flex; flex:none; padding:0 12px; gap:6px; }
+#ui.one-panel .board-period button { flex:1; padding:0 1px; height:36px; color:var(--ink-2); font-size:13px; font-weight:600; border-bottom:3px solid transparent; }
+#ui.one-panel .board-period button[aria-pressed=true] { color:var(--ink); border-color:var(--accent); }
+#ui.one-panel .board-period button:hover { background:var(--accent-soft); }
+#ui.one-panel .board-head:not([hidden]) + .now { padding:0; }
+#ui.one-panel :is(.board-head,.row.board-flight) {
+  display:grid; grid-template-columns: 1.15fr 1.9fr .8fr 1fr 1.28fr .47fr;
+  align-items:center; gap:6px; padding:6px 12px; border-radius:0; text-align:left;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+#ui.one-panel .board-head {
+  position:sticky; top:0; z-index:1; min-height:30px; color:#ffda52; background:#091644;
+  text-transform:uppercase; letter-spacing:.04em; font-size:10.5px; font-weight:750;
+}
+#ui.one-panel .row.board-flight { background:#153688; color:white; font-size:13px; min-height:46px; font-weight:550; }
+#ui.one-panel .row.board-flight:nth-child(even) { background:#102862; }
+#ui.one-panel .row.board-flight:is(:hover,:focus-visible) { background:#2352ad; box-shadow:inset 3px 0 #ffda52; }
+#ui.one-panel .board-flight :is(.city,.airline) { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+#ui.one-panel .board-flight .airline { background:#f2f6ff; color:#163679; text-align:center; font:bold 12px/21px Arial,sans-serif; border-radius:2px; padding:0 2px; }
+#ui.one-panel .board-flight .airline[data-airline=DL] { letter-spacing:.09em; text-transform:uppercase; }
+#ui.one-panel .board-flight .airline[data-airline=AS] { font-style:italic; }
+#ui.one-panel .board-flight .airline[data-airline=WN] { color:#254798; box-shadow:inset 0 -2px #ffbe38; }
+#ui.one-panel .board-flight time { color:inherit; font-size:inherit; }
+#ui.one-panel .board-flight small { display:block; color:#c5dbff; font-size:11px; line-height:1.3; white-space:normal; }
+#ui.one-panel .board-flight .status { color:#acffed; }
+#ui.one-panel .board-flight .status.revised { color:#ffe079; }
+#ui.one-panel .board-flight .status.off { color:#ffb7b8; font-weight:700; }
+#ui.one-panel .board-flight .stand, #ui.one-panel .board-head span:last-child { text-align:center; }
+#ui.one-panel .board-flight :is(.board-name,.gate-word) { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+@media(max-width:620px) {
+  #ui.one-panel :is(.board-head,.row.board-flight) { grid-template-columns:minmax(0,1fr) 69px 91px 31px; padding:6px 8px; gap:2px 5px; font-size:12px; }
+  #ui.one-panel .board-head { font-size:10px; }
+  #ui.one-panel .board-head span:is(:first-child,:nth-child(3)), #ui.one-panel .board-flight :is(.number,.airline) { display:none; }
+  #ui.one-panel .board-flight .board-name { grid-area:2/1; position:static; clip-path:none; width:auto; height:auto; color:#c5dbff; text-overflow:ellipsis; font-weight:500; }
+  #ui.one-panel .board-flight .city { grid-area:1/1; font-weight:700; }
+  #ui.one-panel .board-flight :is(time,.status,.stand) { grid-row:1/3; }
+  #ui.one-panel .board-period { padding:0 6px; gap:2px; }
+  #ui.one-panel .board-period button { font-size:12px; }
+}
 #ui.one-panel .ui-hint { display: block; position: static; margin: 0; padding: 7px 18px 9px; border-top: 1px solid var(--line); opacity: 1; font-size: 12px; text-align: left; color: var(--ink-2); text-shadow: none; background: none; }
 #ui.one-panel .ui-row { display: flex; width: 100%; min-height: 50px; text-align: left; }
 #ui.one-panel .ui-group { padding: 10px 10px 2px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-2); }

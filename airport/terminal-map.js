@@ -1,4 +1,4 @@
-/* One west-up gate diagram for both cameras. Rows follow the concourse from
+/* One gate diagram for both cameras. Rows follow the concourse from
    west to east. Space out the crowded ends and keep opposite gates paired. */
 (() => {
   const rows = [
@@ -21,14 +21,17 @@
     if (i < 0) return rows.length - 1;
     return i ? i - 1 + (x - stations[i - 1]) / (stations[i] - stations[i - 1]) : 0;
   }
+  const bend = i => 49 + Math.max(0, 1 - Math.abs(i - 11) / 5) * 16;
+  const spine = rows.map((_,i) => (i + .5) + ',' + bend(i)).join(' ');
   function diagram(expanded) {
     const tag = expanded ? 'button' : 'span';
     return `<span class="gate-chart">
       <svg aria-hidden="true" viewBox="0 0 100 24" preserveAspectRatio="none"><polyline points="${line}"/></svg>
+      ${expanded ? `<svg class="wide-spine" aria-hidden="true" viewBox="0 0 24 100" preserveAspectRatio="none"><polyline points="${spine}"/></svg>` : ''}
       ${Array.from(slots, ([ref, { row, side }]) =>
         `<${tag} data-ref="${ref}" ${expanded ? 'aria-label="Gate ' + ref + '"' : ''}
           class="gate-stop ${side ? 'north' : 'south'} ${labels.has(+ref) ? 'major' : ''}"
-          style="top:${top(row)};--axis:${center(row)}%">${ref}</${tag}>`).join('')}
+          style="--station:${top(row)};--bend:${bend(row)}%;--depth:${bend(row)}cqh;top:var(--station);--axis:${center(row)}%">${ref}</${tag}>`).join('')}
       <span class="gate-north" aria-hidden="true">
         <svg viewBox="0 0 24 20"><path d="M2 2L22 10 2 18 6 10Z" fill="white"/><path d="M6 10H22L2 18Z" fill="currentColor"/></svg>N
       </span>
@@ -40,14 +43,16 @@
     const dialog = document.createElement('dialog');
     dialog.className = 'gate-dialog';
     dialog.setAttribute('aria-label', 'Terminal map');
-    dialog.innerHTML = `<header><strong>Choose a gate</strong><button aria-label="Close map">×</button></header>
-      <div class="gate-list" aria-label="North points right">${diagram(true)}</div>
-      ${overview ? '<button class="gate-toggle">Show airfield</button>' : ''}`;
+    dialog.innerHTML = `<header><div><small>Barbara Jordan Terminal</small><strong>Choose a gate</strong></div><button aria-label="Close map">×</button></header>
+      <div class="gate-list">${diagram(true)}</div>
+      <div class="gate-key"><span>Aircraft shown</span><span hidden>Current gate</span></div>
+      <footer><div class="gate-info" role="status">Select a gate to see its flights</div>
+      ${overview ? '<button class="gate-toggle">Show airfield</button>' : ''}</footer>`;
     document.body.append(dialog);
     const list = dialog.querySelector('.gate-list');
     const toggle = dialog.querySelector('.gate-toggle');
     if (overview) {
-      toggle.before(overview);
+      list.after(overview);
       toggle.onclick = () => {
         overview.hidden = !overview.hidden;
         list.hidden = !overview.hidden;
@@ -55,7 +60,7 @@
         dialog.querySelector('strong').textContent = overview.hidden ? 'Choose a gate' : 'Airfield · North up';
       };
     }
-    dialog.querySelector('header button').onclick = () => dialog.close();
+    dialog.querySelector('header button').onclick = () => dialog.close('dismiss');
     list.onclick = event => {
       const ref = event.target.dataset.ref;
       if (ref) { dialog.close(); go(ref); }
@@ -67,7 +72,9 @@
           event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
     };
     opener.onclick = () => {
+      dialog.returnValue = '';
       if (list.hidden) toggle.click();
+      dialog.querySelector('.gate-key span:last-child').hidden = !current;
       dialog.showModal();
       list.querySelector('[aria-current]')?.scrollIntoView({block:'center'});
     };
@@ -101,6 +108,8 @@
         const marker = panel.querySelector('.gate-marker');
         marker.hidden = off;
         marker.style.top = top(row);
+        marker.style.setProperty('--station', top(row));
+        marker.style.setProperty('--bend', bend(row) + '%');
         // Snap to the numbered stop itself. Opposite gates share a row.
         marker.style.left = slot
           ? 'calc(' + center(row) + '% ' + (slot.side ? '+' : '-') + ' var(--stop-offset))'

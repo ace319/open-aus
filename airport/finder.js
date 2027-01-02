@@ -20,10 +20,10 @@
     return { gate: refs.includes(gate) ? gate : null, spots: found, arrivals: text[0].length > 2 ? ARRIVALS.filter(a => text.every(w => words(a[3]).some(h => h.startsWith(w)))) : [] };
   };
 
-  /* host: { root, input, results, feed, places, goPlace, esc, svg, walk, opened, relayout } */
+  /* host: { root, input, results, feed, esc, svg, walk, opened, relayout } */
   AUS.finder = host => {
-    const { root, input, feed, places, esc, svg } = host, $ = s => root.querySelector(s);
-    const box = $('.ui-feed'), shell = $('.ui-shell'), search = $('.ui-search'), field = $('.ui-field'), toggle = $('.ui-feed-btn'), pane = $('.ui-feed-panel');
+    const { root, input, feed, esc, svg } = host, $ = s => root.querySelector(s);
+    const box = $('.ui-feed'), shell = $('.ui-shell'), search = $('.ui-search'), field = $('.ui-field'), toggle = $('.ui-feed-btn');
     const phone = () => innerWidth <= 640;   // the box is a sheet there
     const inner = $('.in-panel'), list = inner.querySelector('.in-list'), level = inner.querySelector('.in-level'), note = inner.querySelector('.in-note');
     let inside = false, open = false, tab = 'near', rows = [], active = -1, drawn = '';
@@ -75,8 +75,8 @@
       const what = inside ? 'what is near you' : 'flights';
       toggle.setAttribute('aria-label', (on ? 'Close ' : 'Show ') + what); toggle.title = (on ? 'Close ' : 'Show ') + what;
       toggle.innerHTML = svg('close');
-      input.placeholder = phone() && !on ? 'Search' : inside ? 'Gate, shop or flight' : on ? 'Flight, gate or place' : 'Find a flight';
-      input.setAttribute('aria-label', inside ? 'Find a gate, a shop or a flight' : 'Find a flight, a gate or a place');
+      input.placeholder = phone() && !on ? 'Search' : inside ? 'Gate, shop or flight' : on ? 'Flight, airline, city or gate' : 'Find a flight';
+      input.setAttribute('aria-label', inside ? 'Find a gate, a shop or a flight' : 'Search all flights by airline, city or gate');
     }
     function clear() { input.value = ''; search.classList.remove('has-text'); }
     function setOpen(on, save) {
@@ -105,18 +105,6 @@
     });
     search.addEventListener('click', e => { if (moved) { moved = false; e.preventDefault(); e.stopPropagation(); } }, true);
 
-    /* ---------- the places around the airport ---------- */
-    const tabs = pane.querySelector('.flight-filters'), placeTab = tabs.querySelector('[data-places]'), placeList = pane.querySelector('.place-list');
-    placeList.innerHTML = places.map((p, i) => `<button class="ui-row" data-i="${i}"><span class="ic">${svg('pin')}</span><span class="txt"><b>${esc(p.name)}</b><span>${esc(p.sub)}</span></span></button>`).join('');
-    tabs.addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      box.classList.toggle('places', b === placeTab);
-      for (const o of tabs.children) o.setAttribute('aria-pressed', String(o === b));
-      placeList.scrollTop = 0;
-    });
-    placeList.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; setOpen(false); host.goPlace(places[b.dataset.i]); };
-
     /* ---------- inside the terminal ---------- */
     const away = p => { const at = host.walk().at; return Math.hypot(p.x - at.x, p.z - at.z); };
     const minutes = p => host.walk().baggage ? '' : p.away < CLOSE ? 'Steps away' : Math.max(1, Math.round(p.away / PACE)) + ' min walk';
@@ -127,7 +115,7 @@
     // Someone inside goes to the gate a flight leaves from, or to where its passengers come out.
     function flightRow(f) {
       if (!f.arrival && !AUS.walkGate(f)) return {
-        html: line(f.name, f.city, f.gate ? f.status : 'Gate not assigned'), disabled: true
+        html: line(f.name, f.city, f.status || ''), disabled: true
       };
       return { html: `<span class="flight">${feed.flights.row(f).html}</span>`, go() {
         const leg = feed.flights.current(f);
@@ -202,6 +190,7 @@
     sync();
     return {
       sync, draw,
+      close() { setOpen(false, !inside); },
       get runways() { return runways && !inside; },
       over(on) { if (runways !== on) { runways = on; sync(); } },   // the camera went out over the runways, or somewhere else
       // The visitor went into the terminal, or came out.

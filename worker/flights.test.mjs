@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {displayDepartures} from './webfids.mjs';
+import {displayDepartures,displayArrivals} from './webfids.mjs';
 globalThis.window = { AUS: {} };
 globalThis.FLEET = window.FLEET = new Proxy({}, { get: (all, key) => all[key] ??= { liveries: {}, wing: {} } });
 window.AUS_PASSENGER_AIRLINES = Object.fromEntries([['southwest','Southwest Airlines','WN','SWA'],['delta','Delta Air Lines','DL','DAL'],['ba','British Airways','BA','BAW'],
@@ -37,7 +37,37 @@ test('a new gate and delayed estimate keep the same departure across midnight', 
   assert.equal(first.key, flights[0].key);
   assert.notEqual(first.key, flights[1].key);
   assert.notEqual(first.at, flights[0].at);
+  assert.equal(flights[0].scheduledAt,first.at);
   assert.equal(AUS.walkGate(flights[0]),'12');
+});
+
+test('board windows use the revised time across midnight and keep search independent',()=>{
+  const now=Date.parse('2027-01-02T05:40:00Z'), minute=60000;
+  const leg=(city,mins,status='Scheduled')=>({city,arrival:false,at:now+mins*minute,status});
+  const rows=[leg('Dallas',-61,'Departed'),leg('Denver',-55,'Departed'),leg('Houston',-3,'Canceled'),
+    {...leg('Seattle',35,'Estimated'),scheduledAt:now-20*minute},leg('Austin',170),leg('Boston',240),
+    {...leg('Miami',90),arrival:true}];
+  const cities=period=>AUS.boardWindow(rows,false,period,now).map(r=>r.city);
+  assert.deepEqual(cities('next'),['Seattle','Austin']);
+  assert.deepEqual(cities('all'),['Austin','Boston','Seattle']);
+  assert.deepEqual(cities('recent'),['Houston','Denver']);
+  assert.equal(AUS.findFlights(rows.map((r,i)=>({...flight('SWA'+i,r.city,'',r.arrival,'1',r.at)})),'Boston').length,1);
+});
+
+test('observer can request one hour of actual arrivals and departures with public fields only',()=>{
+  const now=Date.parse('2027-01-02T06:15:00Z');
+  const leg=mins=>({ident:'WN123',registration:'PRIVATE',from:'DAL',to:'DEN',gateOut:'1',gateIn:'2',
+    scheduledOut:'2027-01-02T04:00:00Z',scheduledIn:'2027-01-02T04:00:00Z',
+    actualIn:new Date(now-mins*60000).toISOString(),actualOut:new Date(now-mins*60000).toISOString()});
+  const rows=[leg(48),leg(61)];
+  assert.deepEqual(displayDepartures(rows,now),[]);
+  for(const [fn,status] of [[displayDepartures,'Departed'],[displayArrivals,'Arrived']]){
+    const shown=fn(rows,now,60);
+    assert.equal(shown.length,1);
+    assert.equal(shown[0].status,status);
+    assert.equal(shown[0].at,now-48*60000);
+    assert.doesNotMatch(JSON.stringify(shown),/PRIVATE/);
+  }
 });
 
 test('walking requires an assigned terminal gate on an active flight', () => {

@@ -17,7 +17,6 @@ body.has-card .one-panel .ui-feed-btn { display: none; }
 .one-panel .ui-feed-panel .hd .ui-x { position: relative; inset: auto; width: 40px; height: 40px; margin: 0; display: grid; place-items: center; }
 .one-panel .flight-filters { flex: none; margin: 8px 14px 6px; }
 .one-panel .flight-filters button { flex: 1; min-height: 36px; font-size: 13.5px; }
-.one-panel .earlier { min-height: 32px; margin: 0 18px; font-size: 13px; font-weight: 600; color: var(--accent); }
 .one-panel .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .one-panel .now { padding: 2px 8px 6px; }
 .one-panel .none { margin: 10px; font-size: 14px; line-height: 1.45; }
@@ -58,6 +57,13 @@ body.cinematic .one-panel .ui-card .next button { color: #2b1226; background: va
 .one-panel .ui-card.seating :is(.next, .facts, .where) { display: none; }
 .one-panel .gate-flights h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .one-panel .gate-flights .row { margin: 0 -10px; width: calc(100% + 20px); }
+.one-panel .gate-flights summary { cursor:pointer; padding:10px 0 4px; font-size:14px; font-weight:600; color:var(--ink-2); }
+.one-panel .gate-flights summary:hover { color:var(--ink); }
+.one-panel .gate-flights details:not([open]) > .row,
+.one-panel .ui-card .where:has(span:empty),
+.one-panel .ui-card .flight-timing:empty,
+.one-panel .ui-card.seating .flight-timing { display:none; }
+.one-panel .ui-card .flight-timing { font-size:14px; line-height:1.35; margin-top:5px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
 
 /* the gates on one line */
 .gate-strip { flex: none; display: flex; align-items: center; gap: 18px; height: 58px; padding: 0 8px 0 40px; border-top: 1px solid var(--line); }

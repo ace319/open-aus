@@ -179,20 +179,20 @@ export function boardEvents(board,now,token){
 
 // Public display fields only. Keep through-flight destinations and flights without
 // a stand, tail, known aircraft type or matching position. Never send raw XML.
-export const displayDepartures=(flights,now)=>displayFlights(flights,now,false);
-export const displayArrivals=(flights,now)=>displayFlights(flights,now,true);
-function displayFlights(flights,now,arrival){
+export const displayDepartures=(flights,now,historyMinutes=0)=>displayFlights(flights,now,false,historyMinutes);
+export const displayArrivals=(flights,now,historyMinutes=30)=>displayFlights(flights,now,true,historyMinutes);
+function displayFlights(flights,now,arrival,historyMinutes){
   const result=[];
   for(const f of flights||[]){
-    if(!arrival && (f.actualOut || /^Departed\b/i.test(f.status))) continue;
+    if(!arrival && (f.actualOut || /^Departed\b/i.test(f.status)) && (!historyMinutes || !Number.isFinite(Date.parse(f.actualOut)))) continue;
     const scheduled=Date.parse(arrival?f.scheduledIn:f.scheduledOut);
     const estimate=Date.parse(arrival?f.estimatedIn:f.estimatedOut);
-    const actual=arrival?Date.parse(f.actualIn):NaN;
+    const actual=Date.parse(arrival?f.actualIn:f.actualOut);
     const at=Number.isFinite(actual)?actual:Number.isFinite(estimate)?estimate:scheduled;
     const code=arrival?f.from:f.to, gate=arrival?f.gateIn:f.gateOut;
-    if(!Number.isFinite(at) || at<(Math.floor(now/minute)-(arrival?30:0))*minute ||
+    if(!Number.isFinite(at) || at<(Math.floor(now/minute)-historyMinutes)*minute ||
        !/^[A-Z0-9]{2,3}\d{1,4}[A-Z]?$/.test(f.ident) || !/^[A-Z]{3}$/.test(code)) continue;
-    const status=f.cancelled?'Canceled':f.diverted?'Diverted':Number.isFinite(actual)?'Arrived':Number.isFinite(estimate)?'Estimated':
+    const status=f.cancelled?'Canceled':f.diverted?'Diverted':Number.isFinite(actual)?(arrival?'Arrived':'Departed'):Number.isFinite(estimate)?'Estimated':
       /^(On Time|Boarding|Delayed|Final Call|Gate Closed)$/i.test(f.status)?f.status:'Scheduled';
     result.push({at,scheduledAt:scheduled,number:f.ident,code,...(arrival && Number.isInteger(f.carousel) && f.carousel>=1 && f.carousel<=8 ? {carousel:f.carousel} : {}),gate:/^[A-Z0-9]{1,5}$/.test(gate||'')?gate.replace(/^0+(?=\d)/,''):'',
       city:/^[\p{L} .,'’/-]{1,48}$/u.test(f.city||'')?f.city:code,status});
